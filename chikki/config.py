@@ -16,7 +16,7 @@ DEFAULTS = {
     "user_name": "Boss",
     "persona": DEFAULT_PERSONA,
     "wake_words": "vani,chikki,indiaya",
-    "backend_url": "https://indiaya-ijnw.vercel.app",
+    "backend_url": "https://indiaya.vercel.app",
     "backend_tts": True,
     "update_check": True,
     "update_repo": "arvindbaloda054-arch/Indiaya",
