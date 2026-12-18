@@ -72,9 +72,12 @@ class SettingsScreenTests(unittest.TestCase):
         self.assertFalse(self.settings.editing)
         self.assertEqual(self.config.get("backend_url"), "https://indiaya.vercel.app")
 
-    def test_no_api_key_fields_in_ui(self):
+    def test_api_key_fields_present_in_ui(self):
         keys = [row[0] for row in ROWS]
-        self.assertFalse([k for k in keys if "api_key" in k or k.endswith("_key")])
+        # INDIAYA 3.0: keys are configured from local settings and used by brain.
+        self.assertIn("gemini_api_key", keys)
+        self.assertIn("openai_api_key", keys)
+        self.assertIn("openrouter_api_key", keys)
         self.assertIn("backend_url", keys)
         self.assertIn("persona", keys)
         self.assertIn("language", keys)

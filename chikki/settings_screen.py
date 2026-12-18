@@ -33,6 +33,7 @@ FIELDS = [
     ("voice_enabled", "Voice output", "bool"),
     ("voice_gender", "Voice gender", "choice", ("female", "male")),
     ("speech_rate", "Speech rate", "slider", (0.5, 2.0, 0.05)),
+    ("speech_pitch", "Speech pitch", "slider", (0.5, 2.0, 0.05)),
     ("tts_volume", "Volume", "slider", (0.0, 1.0, 0.05)),
     ("wake_word_required", "Wake word ('Vani')", "bool"),
     ("section", "MICROPHONE"),
@@ -44,6 +45,15 @@ FIELDS = [
     ("section", "WINDOW"),
     ("window_size", "Window size", "choice", tuple(WINDOW_PRESETS)),
     ("overlay_mode", "Compact overlay mode", "bool"),
+    ("section", "AI BRAIN (API KEYS)"),
+    ("gemini_api_key", "Gemini API key", "secret"),
+    ("gemini_model", "Gemini model", "text"),
+    ("openai_api_key", "OpenAI / compatible key", "secret"),
+    ("openai_base_url", "OpenAI-compatible base URL", "text"),
+    ("openai_model", "OpenAI model", "text"),
+    ("openrouter_api_key", "OpenRouter API key", "secret"),
+    ("openrouter_model", "OpenRouter model", "text"),
+    ("provider_order", "Provider order (csv)", "text"),
     ("section", "VERCEL BACKEND"),
     ("backend_url", "Backend URL", "text"),
     ("backend_tts", "Neural voice via backend", "bool"),
@@ -134,6 +144,18 @@ class SettingsScreen:
                 self.audio.set_volume(value)
             except Exception:
                 pass
+        elif key == "speech_pitch" and self.audio is not None:
+            try:
+                self.audio.pitch = max(0.5, min(2.0, float(value)))
+            except Exception:
+                pass
+        elif key in ("gemini_api_key","gemini_model","openai_api_key","openai_base_url","openai_model","openrouter_api_key","openrouter_model","provider_order","backend_url","offline_mode"):
+            if self.core is not None and hasattr(self.core, "brain"):
+                try:
+                    self.core.brain.reload()
+                    self.core._sync_state()
+                except Exception:
+                    pass
         elif key == "language":
             self.message = "Language applies to the next voice session."
 
@@ -312,8 +334,8 @@ class SettingsScreen:
         footer_y = rect.bottom - 52
         hud._text("↑/↓ NAVIGATE · ←/→ CHANGE · ENTER EDIT/TOGGLE · ESC CLOSE", (x_label, footer_y),
                   10, DIM, mono=True)
-        hud._text("Online features (AI chat, neural voice, web search) need internet + your Vercel backend. "
-                  "AI API keys live only on Vercel - never in this app. PC control, memory, HUD and Python work offline.",
+        hud._text("AI keys are stored locally in config.json on this PC. Vercel backend is optional. "
+                  "PC control, memory, HUD and Python work offline.",
                   (x_label, footer_y + 16), 10, MUTED, mono=True, max_w=w - 40)
         if self.saved_flash > 0:
             hud._text("SAVED ✓", (rect.right - 26, footer_y), 11, OK, bold=True, mono=True,

@@ -218,6 +218,12 @@ class AudioEngine:
     def backend_name(self) -> str:
         if self.force_backend:
             return self.force_backend
+        # prefer natural neural backend when configured
+        try:
+            if bool(self.config.get("backend_tts", True)) and str(self.config.get("backend_url") or "").strip():
+                return "neural"
+        except Exception:
+            pass
         if self.powershell and self._sapi_script_path:
             return "sapi"
         try:

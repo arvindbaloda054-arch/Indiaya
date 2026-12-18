@@ -203,7 +203,9 @@ class ChikkiCore:
                                            getattr(self.audio, "rate", 1.0))
             self.state.offline = bool(getattr(self.brain, "offline", True))
             backend = str(self.config.get("backend_url") or "").strip()
-            self.state.set_backend("VERCEL" if backend else "")
+            providers = getattr(self.brain, "available_providers", lambda: [])()
+            label = "VERCEL" if (backend and ("vercel" in providers or not providers)) else ("CLOUD" if providers else "")
+            self.state.set_backend(label)
             self.state.telegram_linked = bool(self.telegram.chat_ids) if self.telegram else False
         except Exception:
             pass

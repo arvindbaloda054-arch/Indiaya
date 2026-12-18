@@ -604,31 +604,71 @@ class HudApp:
                         surf = self.matrix_pool[gi][0]
                     self.screen.blit(surf, (int(c["x"]), int(y)))
 
+    def _orb_points(self, cx, cy, radius, t, amp, wobble=1.0, phase=0.0, n=96):
+        pts = []
+        for i in range(n):
+            a = (i / n) * math.tau
+            r = radius
+            r += math.sin(a * 3 + t * 1.8 + phase) * radius * 0.045 * wobble
+            r += math.sin(a * 5 - t * 2.4 + phase) * radius * 0.030 * wobble
+            r += math.sin(a * 2 + t * 1.1) * radius * 0.025
+            r += amp * math.sin(a * 6 - t * 8.0 + phase) * radius * 0.08
+            pts.append((cx + math.cos(a) * r, cy + math.sin(a) * r * (0.92 + 0.03 * math.sin(t + phase))))
+        return pts
+
+    def _draw_orb(self, t, color, amp):
+        cx, cy, R = self.face_cx, self.face_cy, self.R
+        fx = self.fx
+        mood = self.state.get_emotion()
+        mcol = MOOD_COLORS.get(mood, color)
+        mix = _mix(color, mcol, 0.45)
+        breath = 1.0 + 0.035 * math.sin(t * 1.4) + amp * 0.10
+        bob = math.sin(t * 1.2) * 4
+        cy2 = cy + bob
+        # outer glow field
+        for k, (sc, inten) in enumerate(((1.55,0.05),(1.30,0.08),(1.12,0.12),(1.02,0.18))):
+            rr = R * sc * breath
+            pts = self._orb_points(cx, cy2, rr, t, amp*0.6, wobble=0.8+0.2*k, phase=k*0.7)
+            pygame.draw.polygon(fx, (*_scale(mix, inten * (1+amp*0.8)),), [(int(px),int(py)) for px,py in pts], 1)
+        # filled core layers
+        core_surf = pygame.Surface((int(R*3.2), int(R*3.2)), pygame.SRCALPHA)
+        ox, oy = core_surf.get_width()//2, core_surf.get_height()//2
+        for sc, alpha, col in ((0.98,(55,90,120),mix),(0.82,(30,70,110),_scale(mix,0.8)),(0.62,(20,55,95),_scale(mix,0.6)),(0.40,(40,120,160),_mix(mix,(180,240,255),0.35))):
+            pts = self._orb_points(ox, oy, R*sc*breath, t, amp, wobble=1.0-sc*0.2, phase=sc*3)
+            pygame.draw.polygon(core_surf, (*col, alpha[0]), [(int(px),int(py)) for px,py in pts])
+        # inner bright nucleus
+        nuc_r = int(R*0.22*(1+amp*0.8+0.08*math.sin(t*3)))
+        pygame.draw.circle(core_surf, (*_mix((220,255,255), mix,0.3), 90), (ox,oy), nuc_r+18)
+        pygame.draw.circle(core_surf, (*_mix((235,255,255), mix,0.2), 150), (ox,oy), nuc_r)
+        # waveform ring inside orb
+        pts = []
+        for i in range(120):
+            a = (i/120)*math.tau
+            wave = math.sin(a*8 - t*6.0) * (0.04 + amp*0.18) + math.sin(a*3 + t*2.0)*0.02
+            r = R*0.56*(1+wave)*breath
+            pts.append((int(ox+math.cos(a)*r), int(oy+math.sin(a)*r*0.92)))
+        if len(pts)>2:
+            pygame.draw.lines(core_surf, (*_mix((180,255,255),mix,0.4), 130), True, pts, 2)
+        # rotating arcs
+        for i in range(3):
+            ang = t*(0.7+i*0.25) + i*2.1
+            rr = R*(0.72+i*0.12)*breath
+            rect = pygame.Rect(int(ox-rr), int(oy-rr*0.92), int(rr*2), int(rr*1.84))
+            pygame.draw.arc(core_surf, (*_scale(mix,0.65+0.2*i), 140), rect, ang, ang+1.5, 2)
+        self.screen.blit(core_surf, (int(cx-core_surf.get_width()//2), int(cy2-core_surf.get_height()//2)), special_flags=pygame.BLEND_PREMULTIPLIED)
+        # outer halo
+        self._add_ellipse(_mix(mix,(120,230,255),0.4), cx, cy2, R*1.18*breath, R*1.05*breath, 0.10+0.12*amp)
+        return cy2, mix
+
     def _draw_face_dynamic(self, t, color, amp):
         mode = self.state.get_mode()
         cx, cy, R = self.face_cx, self.face_cy, self.R
         fx = self.fx
         fx.fill((0, 0, 0, 0))
 
-        # halo rings behind face
-        for k, (scale, inten) in enumerate(((1.10, 0.12), (1.05, 0.20), (1.01, 0.16))):
-            rr = R * scale
-            self._add_circle_line(color, cx, cy, rr, 3 if k else 5, inten * (1 + 0.5 * amp))
-        self.screen.blit(fx, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
-
-        # HD human avatar (fallback to procedural face)
-        if getattr(self, 'avatar_img', None) is not None:
-            bob = int(math.sin(t*1.2) * 3)
-            self.screen.blit(self.avatar_img, (self._avatar_top[0], self._avatar_top[1] + bob))
-            fx.fill((0,0,0,0))
-            # aura ring
-            rr = int(self.R*1.18 + amp*10)
-            pygame.draw.circle(fx, _scale(color, 0.20 + 0.25*amp), (cx, cy+bob), rr, 2)
-        else:
-            self.screen.blit(self.face_base, self._face_top)
-            fx.fill((0, 0, 0, 0))
-            fp = [(int(x + self._face_top[0]), int(y + self._face_top[1])) for x, y in self.face_pts[::2]]
-            pygame.draw.lines(fx, _scale(color, 0.18 + 0.22 * amp + 0.06 * math.sin(t * 2.0)), True, fp, 2)
+        # living stonic orb
+        cy2, mcol = self._draw_orb(t, color, amp)
+        fx.fill((0, 0, 0, 0))
 
         # ---------------- eyes / expression ----------------
         blink_phase = t % 5.3
@@ -666,56 +706,18 @@ class HudApp:
                 ey = cy - 0.12 * R + look_y*0.4
                 self._add_ellipse((255,255,255), ex, ey, 3.5, max(1.2, 2.2*(1.0-blink)), 0.25*glow_i)
 
-        # ---------------- lip-synced mouth / speaker grille ----------------
-        my = cy + 0.52 * R
-        mw = 0.62 * R
-        max_h = 0.135 * R
-        n_bars = 15
-        gap = mw / n_bars
-        amp = float(amp)
-        if amp > 0.015:
-            # soft mouth glow (tinted by Vani's current mood)
-            mcol = _mix(color, MOOD_COLORS.get(mood, color), 0.55)
-            self._add_ellipse(mcol, cx, my, mw * 0.62, max_h * 1.25 * amp + 3, 0.16 + 0.22 * amp)
-            for i in range(n_bars):
-                rel = i - (n_bars - 1) / 2.0
-                edge = 1.0 - 0.42 * (abs(rel) / (n_bars / 2.0)) ** 1.6
-                shape = 0.30 + 0.70 * abs(math.sin(t * 17.0 + i * 0.85)) * abs(math.cos(t * 5.3 + i * 0.31))
-                h = max(2.0, max_h * amp * shape * edge * 1.3)
-                x = cx + rel * gap
-                w = max(2, int(gap * 0.48))
-                self._add_ellipse(mcol, x, my - h * 0.32, w * 0.62, h * 0.55, 0.55 + 0.45 * amp)
-                self._add_ellipse(_mix(mcol, (255, 255, 255), 0.5), x, my, w * 0.32, h * 0.5, 0.9)
-                self._add_ellipse(mcol, x, my + h * 0.32, w * 0.62, h * 0.55, 0.55 + 0.45 * amp)
-            # edge brackets on the grille
-            for sx in (-1, 1):
-                bx = cx + sx * (mw * 0.5 + 8)
-                self._add_ellipse(color, bx, my, 2.4, 2.4, 0.9)
-        else:
-            # closed: mood-shaped line with tiny end dots (strictly silent)
-            curve = {"happy": 1, "playful": 1, "warm": 1, "caring": 1, "excited": 1,
-                     "annoyed": -1, "angry": -1, "sad": -1, "thinking": 0}.get(mood, 0)
-            if curve:
-                arc_h = max(4, int(max_h * 0.9))
-                arc_rect = pygame.Rect(int(cx - mw * 0.42), int(my - arc_h * 0.5),
-                                      int(mw * 0.84), arc_h)
-                start, end = (math.pi, 2 * math.pi) if curve > 0 else (0.0, math.pi)
-                try:
-                    pygame.draw.arc(fx, _scale(color, 0.5), arc_rect, start, end, 2)
-                except Exception:
-                    pass
-            else:
-                bar = pygame.Rect(int(cx - mw * 0.42), int(my - 1), int(mw * 0.84), 2)
-                pygame.draw.rect(fx, _scale(color, 0.34), bar)
-            for sx in (-1, 1):
-                self._add_ellipse(color, cx + sx * (mw * 0.42 + 6), my, 2.2, 2.2, 0.55)
+        # listening/speaking waveform under orb
+        my = cy2 + R*0.95
+        mw = R*1.1
+        n = 48
+        for i in range(n):
+            x = cx - mw/2 + i*(mw/n)
+            rel = abs(i-n/2)/(n/2)
+            h = (2 + amp*28*(1-rel**1.5)) * (0.4+0.6*abs(math.sin(t*5.0 + i*0.45)))
+            col = _mix(color, mcol, 0.5)
+            pygame.draw.line(self.screen, (*_scale(col,0.35+0.55*amp),), (int(x), int(my-h)), (int(x), int(my+h)), 2)
 
         self.screen.blit(fx, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
-        # scanline glint sweeping the visor
-        glint_x = cx + (math.sin(t * 0.8) * 0.9) * R * 0.7
-        glint = pygame.Surface((int(R * 0.08), int(R * 0.62)), pygame.SRCALPHA)
-        pygame.draw.rect(glint, (*_scale(color, 0.7), 26), glint.get_rect())
-        self.screen.blit(glint, (int(glint_x), int(cy - 0.46 * R)))
 
     # ================================================================ panels
     def _update_stats(self, now):

@@ -140,9 +140,17 @@ class Brain:
                 "url": backend_url + "/api/agent", "key": "", "model": "indiaya-agent",
             }
         order = [p.strip() for p in str(c.get("provider_order") or "").split(",") if p.strip()]
-        ordered = [specs["vercel"]] if "vercel" in specs else []
-        ordered += [specs[n] for n in order if n in specs and n != "vercel"]
-        ordered += [spec for name, spec in specs.items() if name not in order and name != "vercel"]
+        ordered = []
+        for n in order:
+            if n in specs and specs[n] not in ordered:
+                ordered.append(specs[n])
+        for name, spec in specs.items():
+            if spec not in ordered:
+                ordered.append(spec)
+        # prefer vercel when backend is configured and no explicit local key order conflict
+        if "vercel" in specs and (not str(c.get("openai_api_key") or c.get("gemini_api_key") or c.get("openrouter_api_key") or "").strip()):
+            v = specs["vercel"]
+            ordered = [v] + [x for x in ordered if x is not v]
         return ordered
 
     def available_providers(self):
@@ -370,11 +378,11 @@ class Brain:
             return "Always at your service, Boss."
         if re.search(r"\b(what can you do|help me|capabilities|kya kar sakta|kya kar sakte)\b", p):
             return ("Boss, I can build apps and games, analyze your screen, pilot the workstation, manage phone "
-                    "and Telegram, remember through Cerebro, learn new skills live, and run lockdown security — "
-                    "all locally. Add a free API key in settings for open-ended conversation.")
-        return ("Boss, the cloud cognition link is offline right now, but local systems are fully operational. "
-                "Give me a direct command like 'screen dekho', 'ek game banao', 'system health', or "
-                "'remember that...' — or add an API key in settings to restore full conversation.")
+                    "and Telegram, remember through Cerebro, learn new skills live, and run lockdown security. "
+                    "For open conversation, set an AI key in Settings or configure the Vercel backend.")
+        err = f" ({truncate(self.last_error, 90)})" if self.last_error else ""
+        return (f"Boss, cloud AI link unavailable{err}. Local systems are ready. "
+                "Give a direct command like 'screen dekho', 'open chrome', 'system health', or set an API key/backend in Settings.")
 
     # ------------------------------------------------------------- vision
     def analyze_image(self, image_path: str, prompt: str):
