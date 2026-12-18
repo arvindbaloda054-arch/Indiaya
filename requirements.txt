@@ -1,0 +1,20 @@
+# Chikki AI Assistant — required Python packages
+numpy>=1.24
+pillow>=9.0
+psutil>=5.9
+pygame-ce>=2.5
+qrcode>=7.0
+mss>=9.0
+opencv-python-headless>=4.8
+pyttsx3>=2.90
+SpeechRecognition>=3.10
+pyperclip>=1.8
+requests>=2.28
+
+# Windows-only extras (prebuilt wheels exist on Windows):
+PyAudio>=0.2.13; sys_platform == "win32"
+
+# Optional extras (install only if your system has the native libraries):
+# PyAudio>=0.2.13        ; microphone wake-word capture (needs PortAudio on Linux)
+# pyautogui>=0.9         ; desktop input fallback driver (not usable in WSL)
+# pytesseract>=0.3       ; OCR of screenshots (needs the tesseract binary)
