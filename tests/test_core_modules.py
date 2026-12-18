@@ -29,8 +29,8 @@ class ConfigUtilsTests(unittest.TestCase):
         masked = cfg2.masked()
         self.assertNotIn("sk-secret-123456", json.dumps(masked))
         self.assertEqual(cfg2.path("logs").parent, cfg2.base_dir)
-        self.assertEqual(cfg2.config_path, Path(self.tmp) / "config.json")
-        self.assertEqual(cfg2.db_path, Path(self.tmp) / "chikki.db")
+        self.assertEqual(cfg2.config_path, Path(self.tmp).resolve() / "config.json")
+        self.assertEqual(cfg2.db_path, Path(self.tmp).resolve() / "chikki.db")
 
     def test_env_override_and_invalid_persisted_values(self):
         from chikki.config import Config
