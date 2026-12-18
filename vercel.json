@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "builds": [
+    { "src": "backend/api/agent.js", "use": "@vercel/node", "config": { "maxDuration": 60 } },
+    { "src": "backend/api/chat.js", "use": "@vercel/node", "config": { "maxDuration": 60 } },
+    { "src": "backend/api/tts.js", "use": "@vercel/node", "config": { "maxDuration": 60 } }
+  ],
+  "routes": [
+    { "src": "/api/(.*)", "dest": "/backend/api/$1" }
+  ]
+}

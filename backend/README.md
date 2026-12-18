@@ -13,6 +13,16 @@ Environment Variables) - the desktop app never stores or asks for any AI key.
 | `/api/tts` | POST | Neural voice (Gemini TTS). Body: `{text, persona, gender}`. Returns `audio/wav` (or JSON with `format: "json"`). |
 | `/api/tts` | GET | Health check. |
 
+## Two ways to deploy
+
+**Option A - recommended:** Vercel project -> Settings -> **Root Directory = `backend`**.
+Then this folder's `vercel.json` and `package.json` are used directly.
+
+**Option B - deploy from the repository root:** already prepared. The root
+`vercel.json` builds ONLY `backend/api/*.js` with `@vercel/node`, and the root
+`.vercelignore` excludes `main.py` and all desktop Python files, so Vercel no longer
+tries to build the Windows app as a Python function.
+
 ## Deploy (5 minutes)
 
 1. Install the CLI and log in:
