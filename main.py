@@ -59,6 +59,8 @@ def build_parser():
                    help="Render N HUD frames and exit (headless smoke test).")
     p.add_argument("--smoke-settings", action="store_true",
                    help="Open the settings screen during the HUD smoke test.")
+    p.add_argument("--smoke-update", action="store_true",
+                   help="Render the update popup during the HUD smoke test.")
     p.add_argument("--screenshot", default=None, help="Save a HUD screenshot PNG when exiting.")
     p.add_argument("--mode", default=None, choices=["CODE", "SEARCH", "PURGE", "GHOST", "SENTRY", "MATRIX", "SONIC", "COGNITION"],
                    help="Start in the given HUD mode.")
@@ -157,6 +159,9 @@ def main(argv=None) -> int:
                 hud = HudApp(core.state, core.audio, config, core=core, logger=logger, skip_intro=True)
                 if args.smoke_settings:
                     hud.settings.open = True
+                if args.smoke_update:
+                    hud.update_notice = {"available": True, "latest": "9.9.9", "current": APP_VERSION,
+                                         "download_state": "idle", "downloaded": False}
                 try:
                     frames = hud.run(max_frames=max(1, int(args.smoke_frames)),
                                      screenshot_path=args.screenshot)

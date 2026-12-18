@@ -26,16 +26,12 @@ FIELDS = [
     ("wake_word_required", "Wake word required", "bool"),
     ("section", "LANGUAGE"),
     ("language", "Language", "choice", ("hinglish", "hindi", "english")),
-    ("section", "AI PROVIDERS"),
-    ("gemini_api_key", "Gemini API key", "secret"),
-    ("gemini_model", "Gemini model", "text"),
-    ("openrouter_api_key", "OpenRouter API key", "secret"),
-    ("openrouter_model", "OpenRouter model", "text"),
-    ("openai_api_key", "OpenAI-compatible key", "secret"),
-    ("openai_base_url", "OpenAI base URL", "text"),
-    ("openai_model", "OpenAI model", "text"),
+    ("section", "VERCEL BACKEND"),
+    ("backend_url", "Backend URL", "text"),
+    ("backend_tts", "Neural voice via backend", "bool"),
     ("section", "SYSTEM"),
-    ("offline_mode", "Offline mode", "bool"),
+    ("update_check", "Check for updates", "bool"),
+    ("offline_mode", "Offline mode (no cloud)", "bool"),
 ]
 ROWS = [f for f in FIELDS if f[0] != "section"]
 
@@ -261,9 +257,9 @@ class SettingsScreen:
         footer_y = rect.bottom - 52
         hud._text("↑/↓ NAVIGATE · ←/→ CHANGE · ENTER EDIT/TOGGLE · ESC CLOSE", (x_label, footer_y),
                   10, DIM, mono=True)
-        hud._text("Online features (AI chat, web search) need internet + an API key here. "
-                  "PC control, memory, HUD and Python execution work offline.", (x_label, footer_y + 16),
-                  10, MUTED, mono=True, max_w=w - 40)
+        hud._text("Online features (AI chat, neural voice, web search) need internet + your Vercel backend. "
+                  "AI API keys live only on Vercel - never in this app. PC control, memory, HUD and Python work offline.",
+                  (x_label, footer_y + 16), 10, MUTED, mono=True, max_w=w - 40)
         if self.saved_flash > 0:
             hud._text("SAVED ✓", (rect.right - 26, footer_y), 11, OK, bold=True, mono=True,
                       anchor="topright")

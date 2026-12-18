@@ -51,6 +51,8 @@ class HudState:
         self.telegram_linked = False
         self.voice_label = "MALE · 1.0x"
         self.offline = True
+        self.backend = ""
+        self.emotion = "neutral"
         self.listening = False
         self.updated_at = time.time()
         self.quit_requested = False
@@ -126,6 +128,20 @@ class HudState:
             self.voice_label = f"{str(gender).upper()} · {float(rate):.1f}x"
             self.updated_at = time.time()
 
+    def set_backend(self, label: str):
+        with self._lock:
+            self.backend = str(label or "").upper()
+            self.updated_at = time.time()
+
+    def set_emotion(self, emotion: str):
+        with self._lock:
+            self.emotion = str(emotion or "neutral").lower()
+            self.updated_at = time.time()
+
+    def get_emotion(self) -> str:
+        with self._lock:
+            return self.emotion
+
     def snapshot(self) -> dict:
         with self._lock:
             return {
@@ -145,6 +161,8 @@ class HudState:
                 "telegram_linked": self.telegram_linked,
                 "voice_label": self.voice_label,
                 "offline": self.offline,
+                "backend": self.backend,
+                "emotion": self.emotion,
                 "listening": self.listening,
                 "updated_at": self.updated_at,
             }

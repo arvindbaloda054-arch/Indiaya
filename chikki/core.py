@@ -24,6 +24,7 @@ from .sentry import LockdownSentry
 from .skills import register_builtin_tools
 from .telegram_bot import TelegramBot
 from .tools import ToolRegistry
+from .updater import UpdateChecker
 from .utils import calculate_expression, slugify, strip_markdown, truncate
 from .vision import ScreenVision as Vision
 from .voice import VoiceLoop
@@ -104,6 +105,7 @@ class ChikkiCore:
         self.watchdog = ContextWatchdog(self.config, state=self.state, logger=self.logger,
                                         on_event=self._on_watchdog_event)
         self.voiceloop = VoiceLoop(self.config, self, state=self.state, logger=self.logger)
+        self.updater = UpdateChecker(self.config, logger=self.logger)
 
         self._sync_state()
         self.logger.info("Chikki core initialised (%d tools)", self.registry.count())
@@ -138,6 +140,10 @@ class ChikkiCore:
                 started["voice"] = self.voiceloop.start()
         except Exception as exc:
             started["voice"] = {"ok": False, "error": str(exc)}
+        try:
+            started["updater"] = self.updater.start()
+        except Exception as exc:
+            started["updater"] = {"ok": False, "error": str(exc)}
         return started
 
     def stop(self):
@@ -186,6 +192,8 @@ class ChikkiCore:
                 self.state.set_voice_label(getattr(self.audio, "gender", "male"),
                                            getattr(self.audio, "rate", 1.0))
             self.state.offline = bool(getattr(self.brain, "offline", True))
+            backend = str(self.config.get("backend_url") or "").strip()
+            self.state.set_backend("VERCEL" if backend else "")
             self.state.telegram_linked = bool(self.telegram.chat_ids) if self.telegram else False
         except Exception:
             pass
@@ -548,6 +556,22 @@ class ChikkiCore:
                      r"\b(open|show|kholo)\b.*\b(settings?|config(uration)?)\b", low) or \
                 low_clean in ("settings", "setting", "config"):
             return _res(True, "Settings screen khol raha hoon, Boss. F2 se bhi khul jayega.", "settings")
+        if re.search(r"\b(update|upgrade|naya version|new version)\b.*\b(check|dekho|karo|install|available|hai)\b|"
+                     r"\b(check|install|download)\b.*\b(update|upgrade)\b", low):
+            snap = self.updater.snapshot()
+            if not snap.get("checked"):
+                self.updater.start()
+                return _res(True, "Update check chala raha hoon, Boss - result HUD popup me aayega.", "update_check")
+            if not snap.get("available"):
+                return _res(True, f"Aap latest version {snap.get('current')} par ho, Boss.", "update_check", data=snap)
+            if re.search(r"\b(install|download|karo)\b", low):
+                res = self.updater.install() if snap.get("downloaded") else self.updater.download()
+                if snap.get("downloaded") or res.get("ok"):
+                    return _res(True, "Update process shuru, Boss. HUD popup follow karo (U = download, Y = install).",
+                                "update_check", data=snap)
+                return _res(False, f"Update download start nahi hua: {res.get('error', '')}", "update_check")
+            return _res(True, f"Naya version {snap.get('latest')} available hai (aap {snap.get('current')} par ho). "
+                              "HUD popup me U = download, Y = install.", "update_check", data=snap)
         if re.search(r"\b(what can you do|what do you do|capabilities|your features|help me|^help$|"
                      r"commands|kya kar sakta|kya kar sakte|kya kar sakti|features batao)\b", low_clean) or \
                 low_clean == "help":
@@ -1264,7 +1288,7 @@ class ChikkiCore:
                 context = ""
             res = self.brain.ask(text, context=context, history=self.history[-int(self.config.max_history or 12):])
             reply = str(res.get("text") or "").strip() or "Boss, I have no response from cognition."
-            reply = strip_markdown(reply)
+            reply = self._brain_reply_meta(strip_markdown(reply))
             return _res(True, reply, "llm", data={"provider": res.get("provider", "llm"), "offline": res.get("offline", False)})
         # offline free conversation
         if self.brain is not None:
@@ -1275,8 +1299,23 @@ class ChikkiCore:
                 context = ""
             res = self.brain.ask(text, context=context, history=self.history[-int(self.config.max_history or 12):])
             reply = str(res.get("text") or "").strip() or self.brain.offline_reply(text)
-            return _res(True, strip_markdown(reply), "offline_chat", data={"provider": "offline"})
+            reply = self._brain_reply_meta(strip_markdown(reply))
+            return _res(True, reply, "offline_chat", data={"provider": "offline"})
         return _res(False, "Boss, I couldn't match that command and cognition is unavailable.", "unknown")
+
+    _ACTION_CLAIM_RE = re.compile(
+        r"\b(?:i (?:have )?(?:opened|created|deleted|installed|ran|executed|saved|wrote|built|launched|started|killed)\b"
+        r"|done, boss\b|ho gaya boss\b|(?:kar|khol|bana|likh|chala|band|bandh) diya\b)", re.I)
+
+    def _brain_reply_meta(self, reply: str) -> str:
+        """Sync the HUD mood and never let a chat reply fake an executed action."""
+        try:
+            self.state.set_emotion(str(getattr(self.brain, "last_emotion", "neutral") or "neutral"))
+        except Exception:
+            pass
+        if self._ACTION_CLAIM_RE.search(reply):
+            reply = reply.rstrip() + " (Note: no action was executed in this turn, Boss - give a direct command if you want it done.)"
+        return reply
 
     # ------------------------------------------------------------ LLM tool routing
     def _llm_tool_route(self, text: str):

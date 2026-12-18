@@ -82,6 +82,8 @@ class HudApp:
 
         self.running = True
         self.settings = SettingsScreen(config, core=core, audio=audio, logger=logger)
+        self.update_notice = None
+        self._update_next = 0.0
         self.render_errors = 0
         self.clock = pygame.time.Clock()
         self.start_time = time.monotonic()
@@ -610,13 +612,20 @@ class HudApp:
             blink = 0.7
         look_x = math.sin(t * 0.45) * 0.018 * R
         look_y = math.sin(t * 0.31 + 1.0) * 0.010 * R
+        mood = self.state.get_emotion()
+        mood_eye = {"angry": 0.62, "annoyed": 0.72, "happy": 0.80, "playful": 0.86, "warm": 0.90,
+                    "caring": 0.90, "excited": 1.15, "thinking": 0.74, "sad": 0.78}.get(mood, 1.0)
+        if mood in ("thinking", "sad"):
+            look_y += 0.012 * R
+        elif mood in ("excited", "happy", "playful"):
+            look_y -= 0.006 * R
         boost = 1.0 + amp * 0.45
         glow_i = 1.0 + 0.15 * math.sin(t * 2.6) + amp * 0.5
         for side in (-1, 1):
             ex = cx + side * 0.345 * R + look_x
             ey = cy - 0.085 * R + look_y
             ew = 0.31 * R
-            eh = max(1.6, 0.105 * R * (1.0 - blink))
+            eh = max(1.6, 0.105 * R * (1.0 - blink) * mood_eye)
             for scale, inten in ((2.6, 0.10), (2.0, 0.18), (1.5, 0.34)):
                 self._add_ellipse(color, ex, ey, ew * scale * 0.5 * boost, eh * scale * 0.85 * boost, inten * glow_i)
             # eye core
@@ -658,9 +667,21 @@ class HudApp:
                 bx = cx + sx * (mw * 0.5 + 8)
                 self._add_ellipse(color, bx, my, 2.4, 2.4, 0.9)
         else:
-            # closed: a thin dim line and tiny end dots (strictly silent)
-            bar = pygame.Rect(int(cx - mw * 0.42), int(my - 1), int(mw * 0.84), 2)
-            pygame.draw.rect(fx, _scale(color, 0.34), bar)
+            # closed: mood-shaped line with tiny end dots (strictly silent)
+            curve = {"happy": 1, "playful": 1, "warm": 1, "caring": 1, "excited": 1,
+                     "annoyed": -1, "angry": -1, "sad": -1, "thinking": 0}.get(mood, 0)
+            if curve:
+                arc_h = max(4, int(max_h * 0.9))
+                arc_rect = pygame.Rect(int(cx - mw * 0.42), int(my - arc_h * 0.5),
+                                      int(mw * 0.84), arc_h)
+                start, end = (math.pi, 2 * math.pi) if curve > 0 else (0.0, math.pi)
+                try:
+                    pygame.draw.arc(fx, _scale(color, 0.5), arc_rect, start, end, 2)
+                except Exception:
+                    pass
+            else:
+                bar = pygame.Rect(int(cx - mw * 0.42), int(my - 1), int(mw * 0.84), 2)
+                pygame.draw.rect(fx, _scale(color, 0.34), bar)
             for sx in (-1, 1):
                 self._add_ellipse(color, cx + sx * (mw * 0.42 + 6), my, 2.2, 2.2, 0.55)
 
@@ -723,7 +744,8 @@ class HudApp:
         snap = self.state.snapshot()
         rows = [
             ("VOICE CORE", snap["voice_label"]),
-            ("BRAIN LINK", "OFFLINE // LOCAL" if snap["offline"] else "CLOUD LINKED"),
+            ("BRAIN LINK", f"ONLINE // {snap['backend']}" if snap.get("backend") else
+                           ("OFFLINE // LOCAL" if snap["offline"] else "CLOUD LINKED")),
             ("TELEGRAM", "LINKED" if snap["telegram_linked"] else "STANDBY"),
             ("REMOTE UPLINK", f"ACTIVE · {snap['remote_clients']} CLIENT" if snap["remote_clients"] else "STANDBY"),
             ("CONTEXT", snap["context_text"] or "MONITORING"),
@@ -921,6 +943,41 @@ class HudApp:
             self._text(f"{i + 1} · {m}", (rect.left + 20 + col * (w - 40) // 4, y + row * 24), 12, TEXT_MAIN, mono=True)
         self._text("F1 / ESC : close help", (rect.right - 20, rect.bottom - 26), 10, TEXT_DIM, mono=True, anchor="topright")
 
+    def _poll_updater(self, now):
+        updater = getattr(self.core, "updater", None) if self.core is not None else None
+        if updater is None or now < self._update_next:
+            return
+        self._update_next = now + 2.0
+        try:
+            snap = updater.snapshot()
+        except Exception:
+            return
+        if snap.get("available"):
+            self.update_notice = snap
+        elif snap.get("checked"):
+            self.update_notice = None
+
+    def _draw_update_popup(self, color):
+        notice = self.update_notice
+        if not notice:
+            return
+        W, H = self.W, self.H
+        w, h = min(560, W - 120), 70
+        rect = pygame.Rect((W - w) // 2, H - h - 100, w, h)
+        self._draw_panel(rect, "UPDATE AVAILABLE", color, alpha=234)
+        self._text(f"v{notice.get('current')}  ->  v{notice.get('latest')}", (rect.left + 16, rect.top + 30),
+                   15, TEXT_MAIN, bold=True, mono=True)
+        state = str(notice.get("download_state") or "idle")
+        if state == "downloading":
+            hint = "DOWNLOADING... please wait"
+        elif state == "ready" or notice.get("downloaded"):
+            hint = "Y : INSTALL UPDATE    ·    U : RE-DOWNLOAD"
+        elif state == "error":
+            hint = f"download failed: {str(notice.get('download_error'))[:46]}    ·    U : RETRY"
+        else:
+            hint = "U : DOWNLOAD UPDATE"
+        self._text(hint, (rect.left + 16, rect.top + 48), 10, TEXT_MUTED, mono=True)
+
     def _draw_intro(self, t):
         elapsed = t
         total = 2.2
@@ -983,6 +1040,7 @@ class HudApp:
         self._draw_bottom(t, color)
         if self.show_help:
             self._draw_help(color)
+        self._draw_update_popup(color)
         if not self.skip_intro:
             self._draw_intro(t - (self.boot_time - self.start_time))
         # mode-change flash
@@ -1078,6 +1136,15 @@ class HudApp:
                 if self.audio is not None:
                     self.audio.set_enabled(not self.audio.enabled)
                     self.state.set_status("AUDIO " + ("ON" if self.audio.enabled else "MUTED"))
+            elif event.key == pygame.K_u and self.update_notice:
+                updater = getattr(self.core, "updater", None) if self.core is not None else None
+                if updater is not None:
+                    updater.download()
+            elif event.key == pygame.K_y and self.update_notice:
+                updater = getattr(self.core, "updater", None) if self.core is not None else None
+                if updater is not None and (self.update_notice.get("downloaded")
+                                            or self.update_notice.get("download_state") == "ready"):
+                    updater.install()
             elif event.key == pygame.K_F5:
                 self._update_audio_label()
 
@@ -1117,6 +1184,7 @@ class HudApp:
             now = time.monotonic()
             t = now - self.start_time
             self._update_stats(now)
+            self._poll_updater(now)
             try:
                 self._render(t)
             except Exception as exc:

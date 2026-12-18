@@ -96,6 +96,7 @@ class Brain:
         self.calls = 0
         self.failures = 0
         self.last_error = ""
+        self.last_emotion = "neutral"
         self.reload()
 
     # ----------------------------------------------------------- providers
@@ -131,9 +132,16 @@ class Brain:
                 "name": "gemini", "type": "gemini", "key": g_key,
                 "model": str(c.get("gemini_model") or "gemini-2.0-flash"),
             }
+        backend_url = str(c.get("backend_url") or "").strip().rstrip("/")
+        if backend_url:
+            specs["vercel"] = {
+                "name": "vercel", "type": "vercel",
+                "url": backend_url + "/api/agent", "key": "", "model": "indiaya-agent",
+            }
         order = [p.strip() for p in str(c.get("provider_order") or "").split(",") if p.strip()]
-        ordered = [specs[n] for n in order if n in specs]
-        ordered += [spec for name, spec in specs.items() if name not in order]
+        ordered = [specs["vercel"]] if "vercel" in specs else []
+        ordered += [specs[n] for n in order if n in specs and n != "vercel"]
+        ordered += [spec for name, spec in specs.items() if name not in order and name != "vercel"]
         return ordered
 
     def available_providers(self):
@@ -245,12 +253,29 @@ class Brain:
             if not content:
                 raise RuntimeError("empty candidate text")
             return content
+        if spec["type"] == "vercel":
+            payload = {
+                "persona": str(self.config.get("persona") or "vani"),
+                "messages": self._openai_messages(messages),
+            }
+            status, data, text = self._post(spec["url"], {"Content-Type": "application/json"}, payload, timeout)
+            if status != 200 or not isinstance(data, dict):
+                detail = ""
+                if isinstance(data, dict):
+                    detail = str(data.get("error", ""))[:160]
+                raise RuntimeError(f"HTTP {status} {detail or truncate(text, 120)}")
+            reply = str(data.get("reply") or "").strip()
+            if not reply:
+                raise RuntimeError(str(data.get("error") or "empty reply from backend"))
+            self.last_emotion = str(data.get("emotion") or "neutral").lower()
+            return reply
         raise RuntimeError(f"unknown provider type {spec['type']}")
 
     # -------------------------------------------------------------- chat
     def chat(self, messages, temperature: float = 0.4, max_tokens: int = 600,
              timeout: float | None = None, providers=None):
         self.calls += 1
+        self.last_emotion = "neutral"
         specs = self.providers if providers is None else providers
         if not specs:
             self.last_error = "no providers configured"

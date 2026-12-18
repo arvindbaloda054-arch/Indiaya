@@ -63,22 +63,29 @@ class SettingsScreenTests(unittest.TestCase):
         self.assertGreater(float(self.config.get("speech_rate")), 1.0)
 
     def test_text_editing_saves(self):
-        self._select("openai_model")
+        self._select("backend_url")
         self.settings.handle_key(key(pygame.K_RETURN))
         self.assertTrue(self.settings.editing)
-        self.settings.buffer = "gpt-test-42"
+        self.settings.buffer = "https://indiaya.vercel.app"
         self.settings.handle_key(key(pygame.K_RETURN))
         self.assertFalse(self.settings.editing)
-        self.assertEqual(self.config.get("openai_model"), "gpt-test-42")
+        self.assertEqual(self.config.get("backend_url"), "https://indiaya.vercel.app")
+
+    def test_no_api_key_fields_in_ui(self):
+        keys = [row[0] for row in ROWS]
+        self.assertFalse([k for k in keys if "api_key" in k or k.endswith("_key")])
+        self.assertIn("backend_url", keys)
+        self.assertIn("persona", keys)
+        self.assertIn("language", keys)
 
     def test_escape_cancels_edit_without_saving(self):
-        self._select("gemini_model")
-        original = self.config.get("gemini_model")
+        self._select("backend_url")
+        original = self.config.get("backend_url")
         self.settings.handle_key(key(pygame.K_RETURN))
-        self.settings.buffer = "changed-model"
+        self.settings.buffer = "https://changed.example"
         self.settings.handle_key(key(pygame.K_ESCAPE))
         self.assertFalse(self.settings.editing)
-        self.assertEqual(self.config.get("gemini_model"), original)
+        self.assertEqual(self.config.get("backend_url"), original)
 
 
 class SettingsRenderTests(unittest.TestCase):

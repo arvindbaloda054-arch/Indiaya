@@ -10,12 +10,16 @@ from .personas import DEFAULT_PERSONA
 from .utils import safe_json_dump, safe_json_load
 
 APP_NAME = "Indiaya"
-APP_VERSION = "2.1.0"
+APP_VERSION = "2.2.0"
 
 DEFAULTS = {
     "user_name": "Boss",
     "persona": DEFAULT_PERSONA,
     "wake_words": "vani,chikki,indiaya",
+    "backend_url": "",
+    "backend_tts": True,
+    "update_check": True,
+    "update_repo": "arvindbaloda054-arch/Indiaya",
     "voice_enabled": True,
     "voice_gender": "female",
     "speech_rate": 1.0,
@@ -80,6 +84,8 @@ ENV_MAP = {
     "CHIKKI_SPEECH_PITCH": "speech_pitch",
     "CHIKKI_TTS_VOLUME": "tts_volume",
     "CHIKKI_WAKE_WORD": "wake_word",
+    "INDIAYA_BACKEND_URL": "backend_url",
+    "CHIKKI_BACKEND_URL": "backend_url",
     "INDIAYA_PERSONA": "persona",
     "CHIKKI_PERSONA": "persona",
     "INDIAYA_WAKE_WORDS": "wake_words",

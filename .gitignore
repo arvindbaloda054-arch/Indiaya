@@ -9,3 +9,6 @@ dist/
 build/
 *.egg-info/
 goose-*.tar.bz2
+backend/node_modules/
+backend/.vercel/
+.vercel/

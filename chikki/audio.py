@@ -332,20 +332,41 @@ class AudioEngine:
         except Exception:
             pass
 
+    def _synth_backend(self, text: str, wav_path: str) -> bool:
+        """Natural neural voice from the Vercel backend (Gemini TTS)."""
+        try:
+            from .backend_client import VercelBackend
+            backend = VercelBackend(self.config.get("backend_url"), timeout=25.0)
+            if not backend.configured:
+                return False
+            wav = backend.tts(text, persona=self.config.get("persona") or "vani", gender=self.gender)
+            if not wav:
+                return False
+            with open(wav_path, "wb") as fh:
+                fh.write(wav)
+            return True
+        except Exception:
+            return False
+
     def _synthesize(self, text: str, wav_path: str):
         """Returns (wav_path_or_None, envelope, duration)."""
         backend = self.backend_name()
         ok = False
-        if backend == "sapi":
-            ok = self._synth_sapi(text, wav_path)
-            if not ok:
+        if bool(self.config.get("backend_tts", True)) and str(self.config.get("backend_url") or "").strip():
+            ok = self._synth_backend(text, wav_path)
+            if ok:
+                backend = "backend"
+        if not ok:
+            if backend == "sapi":
+                ok = self._synth_sapi(text, wav_path)
+                if not ok:
+                    ok = self._synth_espeak(text, wav_path)
+            elif backend == "pyttsx3":
+                ok = self._synth_pyttsx3(text, wav_path)
+                if not ok:
+                    ok = self._synth_espeak(text, wav_path)
+            elif backend == "espeak":
                 ok = self._synth_espeak(text, wav_path)
-        elif backend == "pyttsx3":
-            ok = self._synth_pyttsx3(text, wav_path)
-            if not ok:
-                ok = self._synth_espeak(text, wav_path)
-        elif backend == "espeak":
-            ok = self._synth_espeak(text, wav_path)
         if ok:
             samples, sr = read_wav(wav_path)
             if samples is not None and len(samples) > 0 and sr > 0:

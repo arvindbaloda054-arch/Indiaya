@@ -1,0 +1,13 @@
+{
+  "name": "indiaya-backend",
+  "version": "2.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Vercel serverless AI backend for the Indiaya desktop app: Gemini chat + neural TTS. API keys live only here.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node tests/smoke.mjs"
+  }
+}
