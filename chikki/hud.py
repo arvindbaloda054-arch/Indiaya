@@ -1,4 +1,4 @@
-"""Procedural 60 FPS holographic HUD with a metallic face, visor eyes and lip-sync."""
+"""Stonic-style living holographic HUD: fluid energy orb, glass UI, 60 FPS."""
 from __future__ import annotations
 
 import math
@@ -24,14 +24,17 @@ from .personas import APP_NAME, get_persona
 from .settings_screen import SettingsScreen
 from .utils import clamp, resource_path, truncate
 
-TEXT_MAIN = (222, 240, 250)
-TEXT_MUTED = (110, 148, 168)
-TEXT_DIM = (70, 100, 120)
-PANEL_DARK = (7, 13, 21)
+TEXT_MAIN = (228, 245, 255)
+TEXT_MUTED = (130, 170, 196)
+TEXT_DIM = (86, 118, 145)
+PANEL_DARK = (8, 18, 32)
+GLASS = (14, 30, 52)
 MOOD_COLORS = {
-    "happy": (80, 255, 180), "playful": (255, 120, 220), "warm": (255, 170, 90),
-    "caring": (255, 140, 160), "excited": (255, 230, 80), "annoyed": (255, 140, 60),
-    "angry": (255, 70, 70), "sad": (110, 150, 255), "thinking": (150, 220, 255),
+    "happy": (90, 255, 190), "playful": (255, 140, 225), "warm": (255, 185, 120),
+    "caring": (255, 150, 170), "excited": (255, 235, 120), "annoyed": (255, 150, 90),
+    "angry": (255, 90, 95), "sad": (120, 170, 255), "thinking": (120, 225, 255),
+    "curious": (120, 255, 230), "calm": (90, 210, 255), "focused": (80, 190, 255),
+    "empathetic": (255, 170, 200), "neutral": (64, 224, 255),
 }
 
 
@@ -378,23 +381,18 @@ class HudApp:
             self._panel_cache[key] = s
         return self._panel_cache[key]
 
-    def _draw_panel(self, rect, title, color, alpha=178):
+    def _draw_panel(self, rect, title, color, alpha=138):
         rect = pygame.Rect(int(rect[0]), int(rect[1]), int(rect[2]), int(rect[3]))
-        self.screen.blit(self._panel_bg(rect.w, rect.h, alpha), rect.topleft)
-        dim = _scale(color, 0.45)
-        pygame.draw.line(self.screen, dim, rect.topleft, (rect.right, rect.top), 1)
-        pygame.draw.line(self.screen, dim, (rect.left, rect.bottom), rect.bottomright, 1)
-        L = 16
-        for (x, y, dx, dy) in ((rect.left, rect.top, 1, 1), (rect.right - 1, rect.top, -1, 1),
-                               (rect.left, rect.bottom - 1, 1, -1), (rect.right - 1, rect.bottom - 1, -1, -1)):
-            pygame.draw.line(self.screen, color, (x, y), (x + dx * L, y), 2)
-            pygame.draw.line(self.screen, color, (x, y), (x, y + dy * L), 2)
+        surf = pygame.Surface((rect.w, rect.h), pygame.SRCALPHA)
+        pygame.draw.rect(surf, (GLASS[0], GLASS[1], GLASS[2], alpha), surf.get_rect(), border_radius=18)
+        pygame.draw.rect(surf, (*_scale(color, 0.45), 90), surf.get_rect(), width=1, border_radius=18)
+        # subtle top highlight
+        pygame.draw.line(surf, (255,255,255,28), (18, 1), (rect.w-18, 1), 1)
+        self.screen.blit(surf, rect.topleft)
         if title:
-            f = self._font(13 if not self.small else 12, bold=True)
-            surf = f.render(title, True, color)
-            self.screen.blit(surf, (rect.left + 14, rect.top + 10))
-            self.screen.blit(self._font(11, mono=True).render("///", True, _scale(color, 0.5)),
-                             (rect.left + 14 + surf.get_width() + 8, rect.top + 13))
+            f = self._font(12 if not self.small else 11, bold=True)
+            surf_t = f.render(title, True, color)
+            self.screen.blit(surf_t, (rect.left + 16, rect.top + 12))
         return rect
 
     def _text(self, text, pos, size=14, color=TEXT_MAIN, bold=False, mono=False, anchor="topleft", max_w=None):

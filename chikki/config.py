@@ -10,7 +10,7 @@ from .personas import DEFAULT_PERSONA
 from .utils import safe_json_dump, safe_json_load
 
 APP_NAME = "Indiaya"
-APP_VERSION = "2.4.0"
+APP_VERSION = "2.5.0"
 
 DEFAULTS = {
     "user_name": "Boss",
@@ -40,6 +40,13 @@ DEFAULTS = {
     "auto_update": True,
     "auto_install_update": True,
     "voice_local_fallback": False,
+    "ptt_enabled": True,
+    "ptt_hotkey": "ctrl+space",
+    "ptt_enabled": True,
+    "ptt_hotkey": "ctrl+space",
+    "ptt_enabled": True,
+    "ptt_hotkey": "ctrl+space",
+    "overlay_mode": False,
     "builder_auto_launch": True,
     "builder_max_fixes": 2,
     "builder_install_deps": True,
@@ -136,7 +143,7 @@ BOOL_KEYS = {
     "gesture_enabled", "watchdog_enabled", "remote_autostart", "speak_remote",
     "telegram_auto_bind", "offline_mode", "lockdown_require_face",
     "sentry_fallback_screen_alert", "backend_tts", "update_check", "auto_update",
-    "auto_install_update", "voice_local_fallback",
+    "auto_install_update", "voice_local_fallback", "ptt_enabled", "overlay_mode",
 }
 INT_KEYS = {
     "hud_width", "hud_height", "hud_fps", "builder_max_fixes", "gesture_camera_index",

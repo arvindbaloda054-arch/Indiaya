@@ -106,6 +106,11 @@ class ChikkiCore:
                                         on_event=self._on_watchdog_event)
         self.voiceloop = VoiceLoop(self.config, self, state=self.state, logger=self.logger)
         self.updater = UpdateChecker(self.config, logger=self.logger)
+        try:
+            from .ptt import PushToTalk
+            self.ptt = PushToTalk(self.config, self, logger=self.logger)
+        except Exception:
+            self.ptt = None
 
         self._sync_state()
         self.logger.info("Chikki core initialised (%d tools)", self.registry.count())
@@ -144,6 +149,11 @@ class ChikkiCore:
             started["updater"] = self.updater.start()
         except Exception as exc:
             started["updater"] = {"ok": False, "error": str(exc)}
+        try:
+            if self.ptt is not None and bool(self.config.get('ptt_enabled', True)):
+                started["ptt"] = self.ptt.start()
+        except Exception as exc:
+            started["ptt"] = {"ok": False, "error": str(exc)}
         return started
 
     def stop(self):

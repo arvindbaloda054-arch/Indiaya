@@ -173,7 +173,7 @@ class VoiceLoop:
         return result
 
     # ------------------------------------------------------------- loop
-    def _listen_once(self):
+    def _listen_once(self, timeout=2.0, phrase_limit=10.0):
         sr = None
         try:
             if self._recognizer_module is None:
@@ -182,12 +182,30 @@ class VoiceLoop:
                 sr = self._recognizer_module
         except Exception:
             sr = None
-        timeout = 2.0
-        phrase_limit = 10.0
         if self.microphone is not None and hasattr(self.microphone, "__enter__"):
             with self.microphone as source:
                 return self.recognizer.listen(source, timeout=timeout, phrase_time_limit=phrase_limit)
         return self.recognizer.listen(self.microphone, timeout=timeout, phrase_time_limit=phrase_limit)
+
+    def listen_once_and_handle(self, source="ptt"):
+        """One-shot listen (used by global push-to-talk)."""
+        if not self._init_stt():
+            return {"ok": False, "error": self.last_error}
+        try:
+            self.state.set_status("LISTENING...")
+        except Exception:
+            pass
+        try:
+            audio_data = self._listen_once(timeout=4.0, phrase_limit=12.0)
+            text = self._transcribe(audio_data)
+            if not text:
+                return {"ok": False, "error": "no speech"}
+            # in PTT mode accept command directly (no wake word required)
+            self.last_heard = text
+            cmd = self._extract_wake_command(text) or text
+            return self.core.handle_command(cmd, source=source)
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
 
     def _loop(self):
         if not self._init_stt():

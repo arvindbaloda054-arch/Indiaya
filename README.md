@@ -8,7 +8,7 @@ real PC automation, persistent memory and a built-in coding agent.
 | | |
 |---|---|
 | **Product** | Indiaya Ultra |
-| **Version** | 2.4.0 |
+| **Version** | 2.5.0 |
 | **Personas** | **Vani** (female, default) and **Chikki** (male) - switch with *"switch to chikki"* / *"vani mode"* |
 | **AI backend** | Vercel serverless (Gemini) - optional, all AI keys stay on Vercel |
 | **Platform** | Windows 10 / 11 (x64) |
