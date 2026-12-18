@@ -10,13 +10,13 @@ from .personas import DEFAULT_PERSONA
 from .utils import safe_json_dump, safe_json_load
 
 APP_NAME = "Indiaya"
-APP_VERSION = "2.3.0"
+APP_VERSION = "2.4.0"
 
 DEFAULTS = {
     "user_name": "Boss",
     "persona": DEFAULT_PERSONA,
     "wake_words": "vani,chikki,indiaya",
-    "backend_url": "",
+    "backend_url": "https://indiaya-ijnw.vercel.app",
     "backend_tts": True,
     "update_check": True,
     "update_repo": "arvindbaloda054-arch/Indiaya",
@@ -26,7 +26,7 @@ DEFAULTS = {
     "speech_pitch": 1.0,
     "tts_volume": 1.0,
     "voice_stt_enabled": True,
-    "wake_word": "chikki",
+    "wake_word": "vani",
     "wake_word_required": True,
     "language": "hinglish",
     "hud_enabled": True,
@@ -39,7 +39,7 @@ DEFAULTS = {
     "mic_device_index": -1,
     "auto_update": True,
     "auto_install_update": True,
-    "voice_local_fallback": True,
+    "voice_local_fallback": False,
     "builder_auto_launch": True,
     "builder_max_fixes": 2,
     "builder_install_deps": True,

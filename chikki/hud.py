@@ -170,15 +170,20 @@ class HudApp:
         self.scanlines = scan.convert_alpha()
 
     def _helmet_points(self, R, cx, cy):
+        # human-like face silhouette (soft jaw, forehead)
         pts = []
-        n = 72
+        n = 90
         for i in range(n):
             a = 2 * math.pi * i / n
             ex, ey = math.cos(a), math.sin(a)
-            x = 0.88 * R * (1 if ex >= 0 else -1) * abs(ex) ** 0.82
-            y = 1.02 * R * (1 if ey >= 0 else -1) * abs(ey) ** 0.92
+            x = 0.78 * R * (1 if ex >= 0 else -1) * abs(ex) ** 0.90
+            y = 0.98 * R * (1 if ey >= 0 else -1) * abs(ey) ** 0.88
             if ey > 0:
-                x *= 1.0 - 0.26 * ey ** 2
+                x *= 1.0 - 0.46 * (ey ** 1.7)  # jaw taper
+                y += 0.10 * R * (ey ** 1.2)
+            else:
+                x *= 1.0 + 0.06 * (abs(ey) ** 1.4)  # forehead width
+                y -= 0.03 * R * (abs(ey) ** 1.6)
             pts.append((cx + x, cy + y))
         return pts
 
@@ -251,31 +256,32 @@ class HudApp:
                 pygame.draw.circle(face, (16, 26, 36, 220), P(side * rx, ry), max(2, int(R * 0.016)))
                 pygame.draw.circle(face, (120, 155, 180, 140), P(side * rx - 0.01, ry - 0.008), max(1, int(R * 0.007)))
 
-        # visor plate
-        visor_surf = pygame.Surface((size, size), pygame.SRCALPHA)
-        pygame.draw.polygon(visor_surf, (3, 8, 14, 242), self.visor_pts)
-        # glass gradient
-        vmask = pygame.Surface((size, size), pygame.SRCALPHA)
-        pygame.draw.polygon(vmask, (255, 255, 255, 255), self.visor_pts)
+        # soft human-like face skin/glow
+        skin = pygame.Surface((size, size), pygame.SRCALPHA)
+        pygame.draw.polygon(skin, (28, 20, 34, 235), self.face_pts)
         yy2, xx2 = np.mgrid[0:size, 0:size].astype(np.float32)
-        glass = np.clip(30 - 22 * (yy2 - (c - 0.4 * R)) / (0.6 * R) + 14 * np.exp(-((xx2 - c - 0.25 * R) ** 2) / (0.05 * R * R)), 4, 60)
-        grgb = np.stack([glass * 0.35, glass * 0.8, glass * 1.1], axis=-1).clip(0, 255).astype(np.uint8)
-        glass_surf = pygame.surfarray.make_surface(np.transpose(grgb, (1, 0, 2))).convert_alpha()
-        glass_surf.blit(vmask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-        face.blit(glass_surf, (0, 0))
-        # glass reflection
-        refl = [P(-0.62, -0.32), P(-0.30, -0.38), P(-0.52, 0.08), P(-0.74, 0.0)]
-        refl_surf = pygame.Surface((size, size), pygame.SRCALPHA)
-        pygame.draw.polygon(refl_surf, (190, 230, 255, 26), refl)
-        face.blit(refl_surf, (0, 0))
-        # visor frame
-        pygame.draw.lines(face, (130, 165, 195, 180), True, self.visor_pts, max(2, int(R * 0.018)))
-        pygame.draw.lines(face, (20, 32, 44, 220), True, self.visor_pts, 1)
-
-        # brow plate
-        brow = [P(-0.68, -0.44), P(-0.30, -0.52), P(0.30, -0.52), P(0.68, -0.44), P(0.64, -0.38), P(-0.64, -0.38)]
-        pygame.draw.polygon(face, (30, 44, 58, 190), brow)
-        pygame.draw.line(face, (120, 160, 190, 100), P(-0.62, -0.40), P(0.62, -0.40), 1)
+        glow = np.clip(70 - 35*((yy2-c)/(R+1)) + 30*np.exp(-((xx2-c+0.2*R)**2 + (yy2-c+0.25*R)**2)/(0.25*R*R)), 10, 120)
+        grgb = np.stack([glow*1.15, glow*0.78, glow*0.95], axis=-1).clip(0,255).astype(np.uint8)
+        gs = pygame.surfarray.make_surface(np.transpose(grgb,(1,0,2))).convert_alpha()
+        gmask = pygame.Surface((size,size), pygame.SRCALPHA); pygame.draw.polygon(gmask,(255,255,255,255), self.face_pts)
+        gs.blit(gmask,(0,0), special_flags=pygame.BLEND_RGBA_MULT)
+        face.blit(gs,(0,0))
+        # cheeks blush
+        for side in (-1,1):
+            blush = pygame.Surface((size,size), pygame.SRCALPHA)
+            pygame.draw.ellipse(blush, (255,120,150,35), (int(c+side*0.28*R-0.16*R), int(c+0.02*R-0.09*R), int(0.32*R), int(0.18*R)))
+            face.blit(blush,(0,0))
+        # hair frame
+        hair = [P(-0.82,-0.15), P(-0.72,-0.62), P(-0.35,-0.95), P(0.0,-1.02), P(0.35,-0.95), P(0.72,-0.62), P(0.82,-0.15),
+                P(0.70,-0.30), P(0.45,-0.72), P(0.0,-0.80), P(-0.45,-0.72), P(-0.70,-0.30)]
+        pygame.draw.polygon(face, (18, 10, 24, 245), hair)
+        pygame.draw.lines(face, (120, 70, 110, 120), True, hair[:7], 2)
+        # brows
+        for side in (-1,1):
+            pygame.draw.arc(face, (70,45,60,220), pygame.Rect(int(c+side*0.48*R-0.20*R), int(c-0.34*R-0.07*R), int(0.40*R), int(0.16*R)),
+                            math.radians(20) if side>0 else math.radians(20), math.radians(160) if side>0 else math.radians(160), 3)
+        # nose hint
+        pygame.draw.lines(face, (180,140,150,90), False, [P(-0.03,-0.02), P(0.0,0.18), P(0.05,0.22)], 2)
 
         # speaker grille frame below the visor
         gy = c + 0.52 * R
@@ -288,6 +294,18 @@ class HudApp:
 
         self.face_base = face
         self._face_top = (int(self.face_cx - size // 2), int(self.face_cy - size // 2))
+        # HD avatar image (preferred over procedural robot face)
+        self.avatar_img = None
+        try:
+            from .utils import resource_path
+            ap = resource_path('assets','vani_avatar.png')
+            if os.path.isfile(ap):
+                img = pygame.image.load(ap).convert_alpha()
+                target = int(R*2.35)
+                self.avatar_img = pygame.transform.smoothscale(img, (target, target))
+                self._avatar_top = (int(self.face_cx - target//2), int(self.face_cy - target//2 - R*0.05))
+        except Exception:
+            self.avatar_img = None
 
     # pools for text rain and particles
     def _build_pools(self):
@@ -600,15 +618,21 @@ class HudApp:
             self._add_circle_line(color, cx, cy, rr, 3 if k else 5, inten * (1 + 0.5 * amp))
         self.screen.blit(fx, (0, 0), special_flags=pygame.BLEND_RGB_ADD)
 
-        # metallic face plate
-        self.screen.blit(self.face_base, self._face_top)
+        # HD human avatar (fallback to procedural face)
+        if getattr(self, 'avatar_img', None) is not None:
+            bob = int(math.sin(t*1.2) * 3)
+            self.screen.blit(self.avatar_img, (self._avatar_top[0], self._avatar_top[1] + bob))
+            fx.fill((0,0,0,0))
+            # aura ring
+            rr = int(self.R*1.18 + amp*10)
+            pygame.draw.circle(fx, _scale(color, 0.20 + 0.25*amp), (cx, cy+bob), rr, 2)
+        else:
+            self.screen.blit(self.face_base, self._face_top)
+            fx.fill((0, 0, 0, 0))
+            fp = [(int(x + self._face_top[0]), int(y + self._face_top[1])) for x, y in self.face_pts[::2]]
+            pygame.draw.lines(fx, _scale(color, 0.18 + 0.22 * amp + 0.06 * math.sin(t * 2.0)), True, fp, 2)
 
-        fx.fill((0, 0, 0, 0))
-        # visor accent outline pulse
-        vp = [(int(x + self._face_top[0]), int(y + self._face_top[1])) for x, y in self.visor_pts]
-        pygame.draw.lines(fx, _scale(color, 0.22 + 0.22 * amp + 0.06 * math.sin(t * 2.0)), True, vp, 2)
-
-        # ---------------- eyes ----------------
+        # ---------------- eyes / expression ----------------
         blink_phase = t % 5.3
         blink = 0.0
         if blink_phase < 0.16 and not self.skip_intro:
@@ -626,26 +650,23 @@ class HudApp:
             look_y -= 0.006 * R
         boost = 1.0 + amp * 0.45
         glow_i = 1.0 + 0.15 * math.sin(t * 2.6) + amp * 0.5
-        for side in (-1, 1):
-            ex = cx + side * 0.345 * R + look_x
-            ey = cy - 0.085 * R + look_y
-            ew = 0.31 * R
-            eh = max(1.6, 0.105 * R * (1.0 - blink) * mood_eye)
-            for scale, inten in ((2.6, 0.10), (2.0, 0.18), (1.5, 0.34)):
-                self._add_ellipse(color, ex, ey, ew * scale * 0.5 * boost, eh * scale * 0.85 * boost, inten * glow_i)
-            # eye core
-            core = _mix(color, (240, 252, 255), 0.55 + 0.35 * amp)
-            self._add_ellipse(core, ex, ey, ew * 0.5, eh * 0.52, 1.0)
-            self._add_ellipse((240, 252, 255), ex - side * ew * 0.08, ey, ew * 0.20, max(1.0, eh * 0.24), 0.95)
-            # mode accents inside the eye
-            if mode == "SENTRY":
-                px = ex + math.cos(t * 2.4) * ew * 0.22
-                self._add_ellipse((255, 230, 200), px, ey, 3.5, max(1.5, eh * 0.42), 1.0)
-            elif mode == "MATRIX":
-                for k in range(3):
-                    self._add_ellipse((220, 255, 235), ex - ew * 0.18 + k * ew * 0.18, ey, 1.6, max(1.0, eh * 0.5), 0.85)
-            elif mode == "CODE":
-                self._add_ellipse((230, 250, 255), ex + side * ew * 0.10, ey - eh * 0.10, 2.2, 2.2, 0.9)
+        if getattr(self, 'avatar_img', None) is None:
+            for side in (-1, 1):
+                ex = cx + side * 0.345 * R + look_x
+                ey = cy - 0.085 * R + look_y
+                ew = 0.31 * R
+                eh = max(1.6, 0.105 * R * (1.0 - blink) * mood_eye)
+                for scale, inten in ((2.6, 0.10), (2.0, 0.18), (1.5, 0.34)):
+                    self._add_ellipse(color, ex, ey, ew * scale * 0.5 * boost, eh * scale * 0.85 * boost, inten * glow_i)
+                core = _mix(color, (240, 252, 255), 0.55 + 0.35 * amp)
+                self._add_ellipse(core, ex, ey, ew * 0.5, eh * 0.52, 1.0)
+                self._add_ellipse((240, 252, 255), ex - side * ew * 0.08, ey, ew * 0.20, max(1.0, eh * 0.24), 0.95)
+        else:
+            # subtle eye glints on HD avatar
+            for side in (-1, 1):
+                ex = cx + side * 0.18 * R + look_x*0.4
+                ey = cy - 0.12 * R + look_y*0.4
+                self._add_ellipse((255,255,255), ex, ey, 3.5, max(1.2, 2.2*(1.0-blink)), 0.25*glow_i)
 
         # ---------------- lip-synced mouth / speaker grille ----------------
         my = cy + 0.52 * R

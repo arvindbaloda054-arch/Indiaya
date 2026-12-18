@@ -59,6 +59,8 @@ def make_config(**overrides):
     cfg.set("watchdog_enabled", False, persist=False)
     cfg.set("remote_autostart", False, persist=False)
     cfg.set("telegram_auto_bind", True, persist=False)
+    cfg.set("backend_url", "", persist=False)
+    cfg.set("voice_local_fallback", True, persist=False)
     for key, value in overrides.items():
         cfg.set(key, value, persist=False)
     return cfg

@@ -156,7 +156,7 @@ class VoiceLifecycleTests(unittest.TestCase):
         self.assertTrue(voice.running)
         st = voice.status()
         self.assertTrue(st["running"])
-        self.assertEqual(st["wake_word"], "chikki")
+        self.assertEqual(st["wake_word"], "vani")
         r = voice.stop()
         self.assertTrue(r["ok"])
         self.assertFalse(voice.running)

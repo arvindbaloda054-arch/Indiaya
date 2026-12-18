@@ -1,7 +1,7 @@
 VSVersionInfo(
   ffi=FixedFileInfo(
-    filevers=(2, 3, 0, 0),
-    prodvers=(2, 3, 0, 0),
+    filevers=(2, 4, 0, 0),
+    prodvers=(2, 4, 0, 0),
     mask=0x3f,
     flags=0x0,
     OS=0x40004,
@@ -14,12 +14,12 @@ VSVersionInfo(
       StringTable('040904B0', [
         StringStruct('CompanyName', 'Indiaya'),
         StringStruct('FileDescription', 'Indiaya Ultra - Vani Personal AI Assistant'),
-        StringStruct('FileVersion', '2.3.0'),
+        StringStruct('FileVersion', '2.4.0'),
         StringStruct('InternalName', 'Indiaya'),
         StringStruct('LegalCopyright', 'Copyright (C) 2026 Indiaya'),
         StringStruct('OriginalFilename', 'Indiaya.exe'),
         StringStruct('ProductName', 'Indiaya Ultra'),
-        StringStruct('ProductVersion', '2.3.0')
+        StringStruct('ProductVersion', '2.4.0')
       ])
     ]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])

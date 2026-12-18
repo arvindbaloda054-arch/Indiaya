@@ -168,6 +168,7 @@ class ScreenVision:
         return None
 
     def capture(self, monitor: int = 1):
+        """Capture the primary screen. Returns {ok, path, width, height, backend, error}."""
         ts = time.strftime("%Y%m%d_%H%M%S")
         path = str(Path(self.config.captures_dir) / f"screen_{ts}.png")
         errors = []
@@ -213,6 +214,52 @@ class ScreenVision:
                 w = h = 0
             return {"ok": True, "path": ps_path, "width": w, "height": h, "backend": "powershell", "error": ""}
         return {"ok": False, "path": "", "error": "; ".join(errors) or "no capture backend available"}
+
+    def capture_webcam(self, camera_index: int = 0):
+        """Capture one frame from webcam. Returns {ok, path, width, height, backend, error}."""
+        ts = time.strftime("%Y%m%d_%H%M%S")
+        path = str(Path(self.config.captures_dir) / f"webcam_{ts}.png")
+        try:
+            import cv2  # type: ignore
+            cap = cv2.VideoCapture(int(camera_index))
+            if not cap or not cap.isOpened():
+                try: cap.release()
+                except Exception: pass
+                raise RuntimeError("webcam not available")
+            frame = None
+            for _ in range(8):
+                ok, frame = cap.read()
+                if ok and frame is not None:
+                    break
+                time.sleep(0.05)
+            cap.release()
+            if frame is None:
+                raise RuntimeError("could not read webcam frame")
+            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            img = Image.fromarray(rgb)
+            img.save(path)
+            self.last_capture_path = path
+            return {"ok": True, "path": path, "width": img.width, "height": img.height, "backend": "opencv", "error": ""}
+        except Exception as exc:
+            return {"ok": False, "path": "", "error": str(exc)}
+
+    def analyze_image(self, image_path: str, prompt: str = "Describe this image."):
+        """Analyze an image file (webcam/screen) with heuristics and optional LLM vision."""
+        try:
+            img = Image.open(image_path).convert("RGB")
+        except Exception as exc:
+            return {"ok": False, "output": f"Could not open image, Boss: {exc}", "error": str(exc)}
+        stats = analyze_image_stats(img)
+        text = self.ocr(img)
+        llm = self._llm_vision(image_path, prompt, stats, text)
+        parts = [f"Image analyzed, Boss ({os.path.basename(image_path)}).", stats.get("description", "")]
+        if llm:
+            parts.append(llm)
+        elif text:
+            parts.append("Visible text: " + truncate(text.replace(chr(10), ' '), 220))
+        reply = " ".join([p for p in parts if p]).strip()
+        data = {"path": image_path, "stats": stats, "ocr_excerpt": truncate(text, 800), "llm": llm}
+        return {"ok": True, "output": reply, "reply": reply, "error": "", "data": data}
 
     # --------------------------------------------------------------- OCR
     def ocr(self, img) -> str:

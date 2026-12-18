@@ -641,6 +641,27 @@ class ChikkiCore:
                 re.search(r"^(build|create|make)\b", low_clean) and re.search(artifact, low)):
             return self._do_build(text)
 
+        # ---------------- webcam / camera
+        if re.search(r"\b(webcam|camera|selfie|mera photo|meri photo|mujhe dekho|face dekho|camera dekho)\b", low):
+            cam = None
+            try:
+                cam = self.vision.capture_webcam(camera_index=int(self.config.get("gesture_camera_index", 0) or 0))
+            except Exception as exc:
+                cam = {"ok": False, "error": str(exc)}
+            if not cam or not cam.get("ok"):
+                return _res(False, f"Webcam capture nahi ho paya, Boss: {truncate(str((cam or {}).get('error','unknown')), 160)}", "webcam_capture", error=(cam or {}).get("error"))
+            path = cam.get("path", "")
+            res = {"ok": True, "path": path, "reply": f"Webcam photo le li, Boss: {path}"}
+            try:
+                prompt = "Describe this webcam photo naturally in Hinglish. Tell Boss what you see like a human companion."
+                ar = self.vision.analyze_image(path, prompt=prompt) if hasattr(self.vision, 'analyze_image') else None
+                if isinstance(ar, dict) and ar.get("ok"):
+                    res = ar
+            except Exception:
+                pass
+            reply = str(res.get("reply") or res.get("output") or f"Webcam photo le li, Boss: {path}")
+            return _res(True, reply, "webcam_capture", data={"path": path})
+
         # ---------------- vision / screen
         if re.search(r"\b(scan|check|find|look for|detect)\b.*\b(error|errors|warning|warnings|bug|crash)\b", low) or \
                 re.search(r"\b(error|errors|koi error|screen error)\b.*\b(screen|dekho|check|scan)\b", low):

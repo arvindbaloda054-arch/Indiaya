@@ -884,6 +884,17 @@ def register_builtin_tools(core, registry=None):
         gestures_start, "gestures", "GHOST")
     reg("gestures_stop", "Stop webcam hand-gesture control", gestures_stop, "gestures", "GHOST")
     reg("gestures_status", "Report hand-gesture control status", gestures_status, "gestures", "GHOST")
+
+    def webcam_capture(camera_index=0, **kw):
+        miss = _guard(vision, "Vision")
+        if miss:
+            return miss
+        try:
+            return vision.capture_webcam(camera_index=int(camera_index))
+        except Exception as exc:
+            return {"ok": False, "output": "", "error": str(exc), "data": None}
+    reg("webcam_capture", "Capture one photo from webcam camera so Vani can see Boss/environment",
+        webcam_capture, "vision", "SEARCH", {"camera_index": p("Camera index (default 0)", "int")})
     reg("watchdog_status", "Report the Predictive Context Watchdog status",
         watchdog_status, "watchdog", "MATRIX")
     reg("watchdog_set_enabled", "Enable or disable the Predictive Context Watchdog",

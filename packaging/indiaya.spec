@@ -23,6 +23,7 @@ a = Analysis(
     binaries=[],
     datas=[
         (os.path.join(ROOT, "assets", "indiaya_icon.png"), "assets"),
+        (os.path.join(ROOT, "assets", "vani_avatar.png"), "assets"),
     ],
     hiddenimports=hiddenimports,
     hookspath=[],

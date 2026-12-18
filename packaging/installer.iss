@@ -3,7 +3,7 @@
 ; Requires dist/Indiaya/ (PyInstaller onedir output) and assets/indiaya.ico
 
 #define MyAppName "Indiaya"
-#define MyAppVersion "2.3.0"
+#define MyAppVersion "2.4.0"
 #define MyAppPublisher "Indiaya"
 #define MyAppExeName "Indiaya.exe"
 
