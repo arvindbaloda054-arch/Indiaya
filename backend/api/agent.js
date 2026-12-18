@@ -3,7 +3,7 @@
 import { JSON_OUTPUT_RULE, geminiChat, parseAgentJson, personaPrompt } from "../lib/gemini.js";
 import { allowCors, json, methodGuard, readBody } from "../lib/http.js";
 
-const VERSION = "2.2.0";
+const VERSION = "2.3.0";
 
 export default async function handler(req, res) {
   if (methodGuard(req, res, ["GET", "POST"])) return;

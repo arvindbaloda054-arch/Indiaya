@@ -3,7 +3,7 @@
 import { geminiTts, pcmToWav } from "../lib/gemini.js";
 import { allowCors, json, methodGuard, readBody } from "../lib/http.js";
 
-const VERSION = "2.2.0";
+const VERSION = "2.3.0";
 const MAX_TEXT = 900;
 
 function voiceFor(persona, gender) {

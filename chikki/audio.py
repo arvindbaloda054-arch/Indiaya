@@ -187,8 +187,10 @@ class AudioEngine:
                 if not pygame.mixer.get_init():
                     pygame.mixer.init(frequency=44100, size=-16, channels=2, buffer=1024)
                 self.mixer_ok = bool(pygame.mixer.get_init())
-            except Exception:
+            except Exception as exc:
                 self.mixer_ok = False
+                if self.log:
+                    self.log.warning("Audio device unavailable (mixer init failed: %s); playback will be silent.", exc)
         except Exception:
             self.pygame = None
             self.mixer_ok = False
@@ -341,21 +343,32 @@ class AudioEngine:
                 return False
             wav = backend.tts(text, persona=self.config.get("persona") or "vani", gender=self.gender)
             if not wav:
+                if self.log:
+                    self.log.warning("Neural voice backend returned no audio (%s); "
+                                     "check backend URL / GEMINI_API_KEY on Vercel.", backend.last_error or "empty")
                 return False
             with open(wav_path, "wb") as fh:
                 fh.write(wav)
             return True
-        except Exception:
+        except Exception as exc:
+            if self.log:
+                self.log.warning("Neural voice backend failed: %s", exc)
             return False
 
     def _synthesize(self, text: str, wav_path: str):
         """Returns (wav_path_or_None, envelope, duration)."""
         backend = self.backend_name()
         ok = False
+        neural_failed = False
         if bool(self.config.get("backend_tts", True)) and str(self.config.get("backend_url") or "").strip():
             ok = self._synth_backend(text, wav_path)
             if ok:
                 backend = "backend"
+            else:
+                neural_failed = True
+        if not ok and neural_failed and not bool(self.config.get("voice_local_fallback", True)):
+            env, duration = silent_envelope(text, self.rate)
+            return None, env, duration
         if not ok:
             if backend == "sapi":
                 ok = self._synth_sapi(text, wav_path)
@@ -427,8 +440,9 @@ class AudioEngine:
                         pass
                     self._done_playing(token)
                     return
-                except Exception:
-                    pass
+                except Exception as exc:
+                    if self.log:
+                        self.log.warning("Audio playback failed for %s: %s", wav_path, exc)
             if wav_path and self.powershell and not IS_WINDOWS:
                 winpath = to_windows_path(wav_path)
                 if winpath:
@@ -462,8 +476,9 @@ class AudioEngine:
                             time.sleep(min(0.05, max(0.0, self._dur - (time.monotonic() - started))))
                             self._done_playing(token)
                             return
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        if self.log:
+                            self.log.warning("SoundPlayer playback failed: %s", exc)
             # virtual clock playback (keeps lip-sync alive without an audio device)
             deadline = time.monotonic() + self._dur
             while True:

@@ -1,5 +1,6 @@
 """Tests for the in-HUD graphical settings screen."""
 import unittest
+from unittest import mock
 
 import pygame
 
@@ -77,6 +78,35 @@ class SettingsScreenTests(unittest.TestCase):
         self.assertIn("backend_url", keys)
         self.assertIn("persona", keys)
         self.assertIn("language", keys)
+        self.assertIn("mic_device_index", keys)
+        self.assertIn("window_size", keys)
+        self.assertIn("auto_update", keys)
+
+    def test_compact_window_default(self):
+        from chikki.config import DEFAULTS
+        self.assertEqual(DEFAULTS["hud_width"], 1024)
+        self.assertEqual(DEFAULTS["hud_height"], 640)
+
+    def test_window_size_preset_applies(self):
+        self._select("window_size")
+        self.config.set("window_size", "compact", persist=False)
+        self.config.set("hud_width", 1024, persist=False)
+        self.config.set("hud_height", 640, persist=False)
+        self.settings.handle_key(key(pygame.K_RIGHT))
+        self.assertEqual(self.config.get("window_size"), "normal")
+        self.assertEqual(int(self.config.get("hud_width")), 1180)
+        self.assertEqual(int(self.config.get("hud_height")), 720)
+
+    def test_mic_device_cycles(self):
+        self._select("mic_device_index")
+        self.config.set("mic_device_index", -1, persist=False)
+        with mock.patch("chikki.settings_screen.list_microphones", return_value=["Mic A", "Mic B"]):
+            self.settings.handle_key(key(pygame.K_RIGHT))
+            self.assertEqual(int(self.config.get("mic_device_index")), 0)
+            text, _color = self.settings._value_text("mic_device_index", "mic")
+            self.assertEqual(text, "Mic A")
+            self.settings.handle_key(key(pygame.K_LEFT))
+            self.assertEqual(int(self.config.get("mic_device_index")), -1)
 
     def test_escape_cancels_edit_without_saving(self):
         self._select("backend_url")

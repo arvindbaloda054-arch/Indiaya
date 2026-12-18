@@ -15,6 +15,17 @@ DIM = (70, 100, 120)
 OK = (80, 220, 160)
 SECRET_MASK = "•"
 
+WINDOW_PRESETS = {"compact": (1024, 640), "normal": (1180, 720), "large": (1360, 840)}
+
+
+def list_microphones():
+    try:
+        import speech_recognition as sr
+        return list(sr.Microphone.list_microphone_names() or [])
+    except Exception:
+        return []
+
+
 FIELDS = [
     ("section", "PERSONA"),
     ("persona", "Active persona", "choice", tuple(PERSONAS)),
@@ -23,18 +34,24 @@ FIELDS = [
     ("voice_gender", "Voice gender", "choice", ("female", "male")),
     ("speech_rate", "Speech rate", "slider", (0.5, 2.0, 0.05)),
     ("tts_volume", "Volume", "slider", (0.0, 1.0, 0.05)),
-    ("wake_word_required", "Wake word required", "bool"),
+    ("wake_word_required", "Wake word ('Vani')", "bool"),
+    ("section", "MICROPHONE"),
+    ("mic_device_index", "Mic device", "mic"),
     ("section", "LANGUAGE"),
     ("language", "Language", "choice", ("hinglish", "hindi", "english")),
+    ("section", "WINDOW"),
+    ("window_size", "Window size", "choice", tuple(WINDOW_PRESETS)),
     ("section", "VERCEL BACKEND"),
     ("backend_url", "Backend URL", "text"),
     ("backend_tts", "Neural voice via backend", "bool"),
+    ("section", "UPDATES"),
+    ("update_check", "Check on startup", "bool"),
+    ("auto_update", "Auto-download updates", "bool"),
+    ("auto_install_update", "Auto-install on exit", "bool"),
     ("section", "SYSTEM"),
-    ("update_check", "Check for updates", "bool"),
     ("offline_mode", "Offline mode (no cloud)", "bool"),
 ]
 ROWS = [f for f in FIELDS if f[0] != "section"]
-
 
 def mask_secret(value: str) -> str:
     s = str(value or "")
@@ -77,6 +94,16 @@ class SettingsScreen:
             self.message = f"Could not save: {exc}"
             return
         self.saved_flash = 1.4
+        if key == "window_size":
+            size = WINDOW_PRESETS.get(str(value))
+            if size:
+                self.config.set("hud_width", size[0])
+                self.config.set("hud_height", size[1])
+                self.message = f"Window resizing to {size[0]}x{size[1]}."
+            return
+        if key == "mic_device_index":
+            self.message = "Mic device applies to the next voice session."
+            return
         if key == "persona":
             if self.core is not None and hasattr(self.core, "set_persona"):
                 try:
@@ -127,6 +154,17 @@ class SettingsScreen:
                 val = lo
             val = max(lo, min(hi, round(val, 2)))
             self._apply(key, val)
+        elif kind == "mic":
+            try:
+                current = int(value)
+            except (TypeError, ValueError):
+                current = -1
+            options = [-1] + list(range(len(list_microphones())))
+            try:
+                pos = options.index(current)
+            except ValueError:
+                pos = 0
+            self._apply(key, options[(pos + direction) % len(options)])
 
     def _activate(self):
         key, _label, kind, *extra = self._row()
@@ -186,7 +224,21 @@ class SettingsScreen:
         if kind == "bool":
             return "ON" if value else "OFF", (OK if value else MUTED)
         if kind == "choice":
+            if key == "window_size":
+                size = WINDOW_PRESETS.get(str(value), (self.config.get("hud_width"), self.config.get("hud_height")))
+                return f"{str(value).upper()} · {size[0]}x{size[1]}", TEXT
             return str(value or "").upper(), TEXT
+        if kind == "mic":
+            try:
+                idx = int(value)
+            except (TypeError, ValueError):
+                idx = -1
+            if idx < 0:
+                return "DEFAULT", MUTED
+            names = list_microphones()
+            if 0 <= idx < len(names):
+                return names[idx][:40], TEXT
+            return f"DEVICE {idx}", MUTED
         if kind == "slider":
             lo, hi, _step = extra[0]
             try:

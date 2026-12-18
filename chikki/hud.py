@@ -28,6 +28,11 @@ TEXT_MAIN = (222, 240, 250)
 TEXT_MUTED = (110, 148, 168)
 TEXT_DIM = (70, 100, 120)
 PANEL_DARK = (7, 13, 21)
+MOOD_COLORS = {
+    "happy": (80, 255, 180), "playful": (255, 120, 220), "warm": (255, 170, 90),
+    "caring": (255, 140, 160), "excited": (255, 230, 80), "annoyed": (255, 140, 60),
+    "angry": (255, 70, 70), "sad": (110, 150, 255), "thinking": (150, 220, 255),
+}
 
 
 def _mix(a, b, t):
@@ -650,8 +655,9 @@ class HudApp:
         gap = mw / n_bars
         amp = float(amp)
         if amp > 0.015:
-            # soft mouth glow
-            self._add_ellipse(color, cx, my, mw * 0.62, max_h * 1.25 * amp + 3, 0.16 + 0.22 * amp)
+            # soft mouth glow (tinted by Vani's current mood)
+            mcol = _mix(color, MOOD_COLORS.get(mood, color), 0.55)
+            self._add_ellipse(mcol, cx, my, mw * 0.62, max_h * 1.25 * amp + 3, 0.16 + 0.22 * amp)
             for i in range(n_bars):
                 rel = i - (n_bars - 1) / 2.0
                 edge = 1.0 - 0.42 * (abs(rel) / (n_bars / 2.0)) ** 1.6
@@ -659,9 +665,9 @@ class HudApp:
                 h = max(2.0, max_h * amp * shape * edge * 1.3)
                 x = cx + rel * gap
                 w = max(2, int(gap * 0.48))
-                self._add_ellipse(color, x, my - h * 0.32, w * 0.62, h * 0.55, 0.55 + 0.45 * amp)
-                self._add_ellipse(_mix(color, (255, 255, 255), 0.5), x, my, w * 0.32, h * 0.5, 0.9)
-                self._add_ellipse(color, x, my + h * 0.32, w * 0.62, h * 0.55, 0.55 + 0.45 * amp)
+                self._add_ellipse(mcol, x, my - h * 0.32, w * 0.62, h * 0.55, 0.55 + 0.45 * amp)
+                self._add_ellipse(_mix(mcol, (255, 255, 255), 0.5), x, my, w * 0.32, h * 0.5, 0.9)
+                self._add_ellipse(mcol, x, my + h * 0.32, w * 0.62, h * 0.55, 0.55 + 0.45 * amp)
             # edge brackets on the grille
             for sx in (-1, 1):
                 bx = cx + sx * (mw * 0.5 + 8)
@@ -855,6 +861,9 @@ class HudApp:
         mx = int(self.face_cx - mode_surf.get_width() / 2)
         self.screen.blit(mode_surf, (mx, 16))
         label = MODE_LABELS.get(mode, "")
+        mood = self.state.get_emotion()
+        if mood and mood != "neutral":
+            label = f"{label} · MOOD: {mood.upper()}"
         self._text(label, (self.face_cx, 52), 11, TEXT_MUTED, mono=True, anchor="midtop")
         # mode pills
         n = len(MODES)
@@ -944,18 +953,43 @@ class HudApp:
         self._text("F1 / ESC : close help", (rect.right - 20, rect.bottom - 26), 10, TEXT_DIM, mono=True, anchor="topright")
 
     def _poll_updater(self, now):
-        updater = getattr(self.core, "updater", None) if self.core is not None else None
-        if updater is None or now < self._update_next:
+        if now < self._update_next:
             return
         self._update_next = now + 2.0
+        self._apply_config_window()
+        updater = getattr(self.core, "updater", None) if self.core is not None else None
+        if updater is None:
+            return
         try:
             snap = updater.snapshot()
         except Exception:
             return
         if snap.get("available"):
             self.update_notice = snap
+            state = str(snap.get("download_state") or "idle")
+            if (state == "idle" and not snap.get("downloaded")
+                    and bool(self.config.get("auto_update", True))):
+                updater.download()
         elif snap.get("checked"):
             self.update_notice = None
+
+    def _apply_config_window(self):
+        if self.fullscreen:
+            return
+        try:
+            w = int(self.config.get("hud_width") or self.W)
+            h = int(self.config.get("hud_height") or self.H)
+        except (TypeError, ValueError):
+            return
+        if (w, h) == (self.W, self.H):
+            return
+        try:
+            self.screen = pygame.display.set_mode((w, h), pygame.RESIZABLE)
+            self.W, self.H = self.screen.get_size()
+            self._pre_render()
+        except Exception as exc:
+            if self.log:
+                self.log.warning("Window resize failed: %s", exc)
 
     def _draw_update_popup(self, color):
         notice = self.update_notice
@@ -1079,12 +1113,14 @@ class HudApp:
             self.running = False
             return
         if event.type == pygame.VIDEORESIZE:
-            w = max(900, min(3840, event.w))
-            h = max(600, min(2160, event.h))
+            w = max(760, min(3840, event.w))
+            h = max(520, min(2160, event.h))
             try:
                 self.screen = pygame.display.set_mode((w, h), pygame.RESIZABLE)
                 self.W, self.H = self.screen.get_size()
                 self._pre_render()
+                self.config.set("hud_width", self.W, persist=False)
+                self.config.set("hud_height", self.H, persist=False)
             except Exception:
                 pass
             return
@@ -1214,6 +1250,18 @@ class HudApp:
         return frame
 
     def close(self):
+        try:
+            self.config.save()
+        except Exception:
+            pass
+        try:
+            updater = getattr(self.core, "updater", None) if self.core is not None else None
+            if (updater is not None and bool(self.config.get("auto_install_update", True))
+                    and updater.download_state == "ready" and updater.download_path):
+                updater.install()
+        except Exception as exc:
+            if self.log:
+                self.log.warning("Could not launch the downloaded update: %s", exc)
         try:
             pygame.quit()
         except Exception:

@@ -65,7 +65,15 @@ class VoiceLoop:
             if sr is None:
                 import speech_recognition as sr  # type: ignore
             recognizer = self._recognizer_factory() if self._recognizer_factory else sr.Recognizer()
-            microphone = self._microphone_factory() if self._microphone_factory else sr.Microphone()
+            if self._microphone_factory:
+                microphone = self._microphone_factory()
+            else:
+                mic_index = -1
+                try:
+                    mic_index = int(self.config.get("mic_device_index", -1))
+                except (TypeError, ValueError):
+                    mic_index = -1
+                microphone = sr.Microphone(device_index=mic_index) if mic_index >= 0 else sr.Microphone()
             if not self._microphone_factory:
                 try:
                     with microphone as source:

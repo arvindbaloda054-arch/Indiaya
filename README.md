@@ -8,7 +8,7 @@ real PC automation, persistent memory and a built-in coding agent.
 | | |
 |---|---|
 | **Product** | Indiaya Ultra |
-| **Version** | 2.2.0 |
+| **Version** | 2.3.0 |
 | **Personas** | **Vani** (female, default) and **Chikki** (male) - switch with *"switch to chikki"* / *"vani mode"* |
 | **AI backend** | Vercel serverless (Gemini) - optional, all AI keys stay on Vercel |
 | **Platform** | Windows 10 / 11 (x64) |
@@ -89,7 +89,7 @@ Switch voice gender with *"female voice"* / *"male voice"*, or by switching pers
 ```bash
 python3 main.py              # HUD
 python3 main.py --headless   # console mode
-python3 -m pytest tests -q   # test suite (162 tests)
+python3 -m pytest tests -q   # test suite (165 tests)
 cd backend && npm test      # backend smoke tests (mocked Gemini)
 ```
 

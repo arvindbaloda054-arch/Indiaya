@@ -1407,8 +1407,8 @@ class ChikkiCore:
             if not (source == "remote" and not self.config.speak_remote):
                 try:
                     self.audio.speak(reply, interrupt=True)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    self.logger.warning("Voice playback failed: %s", exc)
         result["_speak"] = bool(effective_speak and not result.get("spoken"))
         self.history.append({"role": "user", "content": raw})
         self.history.append({"role": "assistant", "content": reply})

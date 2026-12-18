@@ -10,7 +10,7 @@ from .personas import DEFAULT_PERSONA
 from .utils import safe_json_dump, safe_json_load
 
 APP_NAME = "Indiaya"
-APP_VERSION = "2.2.0"
+APP_VERSION = "2.3.0"
 
 DEFAULTS = {
     "user_name": "Boss",
@@ -30,11 +30,16 @@ DEFAULTS = {
     "wake_word_required": True,
     "language": "hinglish",
     "hud_enabled": True,
-    "hud_width": 1280,
-    "hud_height": 800,
+    "hud_width": 1024,
+    "hud_height": 640,
     "hud_fullscreen": False,
     "hud_fps": 60,
     "hud_show_help": True,
+    "window_size": "compact",
+    "mic_device_index": -1,
+    "auto_update": True,
+    "auto_install_update": True,
+    "voice_local_fallback": True,
     "builder_auto_launch": True,
     "builder_max_fixes": 2,
     "builder_install_deps": True,
@@ -130,12 +135,13 @@ BOOL_KEYS = {
     "hud_fullscreen", "hud_show_help", "builder_auto_launch", "builder_install_deps",
     "gesture_enabled", "watchdog_enabled", "remote_autostart", "speak_remote",
     "telegram_auto_bind", "offline_mode", "lockdown_require_face",
-    "sentry_fallback_screen_alert",
+    "sentry_fallback_screen_alert", "backend_tts", "update_check", "auto_update",
+    "auto_install_update", "voice_local_fallback",
 }
 INT_KEYS = {
     "hud_width", "hud_height", "hud_fps", "builder_max_fixes", "gesture_camera_index",
     "fatigue_minutes", "remote_port", "telegram_poll_timeout", "lockdown_camera_index",
-    "max_history",
+    "max_history", "mic_device_index",
 }
 FLOAT_KEYS = {
     "speech_rate", "speech_pitch", "tts_volume", "watchdog_interval",
