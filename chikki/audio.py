@@ -366,25 +366,33 @@ class AudioEngine:
         backend = self.backend_name()
         ok = False
         neural_failed = False
-        if bool(self.config.get("backend_tts", True)) and str(self.config.get("backend_url") or "").strip():
+        use_backend = bool(self.config.get("backend_tts", True)) and bool(str(self.config.get("backend_url") or "").strip())
+        if use_backend:
             ok = self._synth_backend(text, wav_path)
             if ok:
                 backend = "backend"
             else:
                 neural_failed = True
-        if not ok and neural_failed and not bool(self.config.get("voice_local_fallback", True)):
+        allow_local = bool(self.config.get("voice_local_fallback", False))
+        if not ok and neural_failed and not allow_local:
             env, duration = silent_envelope(text, self.rate)
             return None, env, duration
-        if not ok:
-            if backend == "sapi":
+        # explicit silent backend: only use neural/backend result, never local engines
+        if self.force_backend == "silent":
+            if not ok:
+                env, duration = silent_envelope(text, self.rate)
+                return None, env, duration
+        elif not ok:
+            # try local engines (including when neural failed but fallback allowed)
+            if self.powershell and self._sapi_script_path:
                 ok = self._synth_sapi(text, wav_path)
-                if not ok:
-                    ok = self._synth_espeak(text, wav_path)
-            elif backend == "pyttsx3":
-                ok = self._synth_pyttsx3(text, wav_path)
-                if not ok:
-                    ok = self._synth_espeak(text, wav_path)
-            elif backend == "espeak":
+            if not ok:
+                try:
+                    import pyttsx3  # noqa: F401
+                    ok = self._synth_pyttsx3(text, wav_path)
+                except Exception:
+                    ok = False
+            if not ok and self.espeak:
                 ok = self._synth_espeak(text, wav_path)
         if ok:
             samples, sr = read_wav(wav_path)

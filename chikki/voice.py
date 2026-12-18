@@ -36,6 +36,8 @@ class VoiceLoop:
         self._stop_event = threading.Event()
         self._thread = None
         self._lock = threading.RLock()
+        self.continuous = True
+        self._listen_lock = threading.Lock()
 
     @property
     def running(self) -> bool:
@@ -188,24 +190,33 @@ class VoiceLoop:
         return self.recognizer.listen(self.microphone, timeout=timeout, phrase_time_limit=phrase_limit)
 
     def listen_once_and_handle(self, source="ptt"):
-        """One-shot listen (used by global push-to-talk)."""
-        if not self._init_stt():
-            return {"ok": False, "error": self.last_error}
+        """One-shot listen (used by global push-to-talk / wake button)."""
+        if not self._listen_lock.acquire(blocking=False):
+            return {"ok": False, "error": "already listening"}
         try:
-            self.state.set_status("LISTENING...")
-        except Exception:
-            pass
-        try:
-            audio_data = self._listen_once(timeout=4.0, phrase_limit=12.0)
-            text = self._transcribe(audio_data)
-            if not text:
-                return {"ok": False, "error": "no speech"}
-            # in PTT mode accept command directly (no wake word required)
-            self.last_heard = text
-            cmd = self._extract_wake_command(text) or text
-            return self.core.handle_command(cmd, source=source)
-        except Exception as exc:
-            return {"ok": False, "error": str(exc)}
+            if not self._init_stt():
+                return {"ok": False, "error": self.last_error}
+            try:
+                self.state.set_status("LISTENING...")
+                self.state.listening = True
+            except Exception:
+                pass
+            try:
+                audio_data = self._listen_once(timeout=5.0, phrase_limit=14.0)
+                text = self._transcribe(audio_data)
+                if not text:
+                    return {"ok": False, "error": "no speech"}
+                self.last_heard = text
+                cmd = self._extract_wake_command(text) or text
+                return self.core.handle_command(cmd, source=source)
+            except Exception as exc:
+                return {"ok": False, "error": str(exc)}
+        finally:
+            try:
+                self.state.listening = False
+            except Exception:
+                pass
+            self._listen_lock.release()
 
     def _loop(self):
         if not self._init_stt():

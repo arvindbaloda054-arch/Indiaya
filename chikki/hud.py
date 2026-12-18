@@ -625,6 +625,13 @@ class HudApp:
         breath = 1.0 + 0.035 * math.sin(t * 1.4) + amp * 0.10
         bob = math.sin(t * 1.2) * 4
         cy2 = cy + bob
+        try:
+            self._draw_orb_inner(t, color, amp, cx, cy, cy2, R, fx, mix, breath)
+        except Exception:
+            pass
+        return cy2, mix
+
+    def _draw_orb_inner(self, t, color, amp, cx, cy, cy2, R, fx, mix, breath):
         # outer glow field
         for k, (sc, inten) in enumerate(((1.55,0.05),(1.30,0.08),(1.12,0.12),(1.02,0.18))):
             rr = R * sc * breath
@@ -655,10 +662,12 @@ class HudApp:
             rr = R*(0.72+i*0.12)*breath
             rect = pygame.Rect(int(ox-rr), int(oy-rr*0.92), int(rr*2), int(rr*1.84))
             pygame.draw.arc(core_surf, (*_scale(mix,0.65+0.2*i), 140), rect, ang, ang+1.5, 2)
-        self.screen.blit(core_surf, (int(cx-core_surf.get_width()//2), int(cy2-core_surf.get_height()//2)), special_flags=pygame.BLEND_PREMULTIPLIED)
+        try:
+            self.screen.blit(core_surf, (int(cx-core_surf.get_width()//2), int(cy2-core_surf.get_height()//2)), special_flags=pygame.BLEND_PREMULTIPLIED)
+        except Exception:
+            self.screen.blit(core_surf, (int(cx-core_surf.get_width()//2), int(cy2-core_surf.get_height()//2)))
         # outer halo
         self._add_ellipse(_mix(mix,(120,230,255),0.4), cx, cy2, R*1.18*breath, R*1.05*breath, 0.10+0.12*amp)
-        return cy2, mix
 
     def _draw_face_dynamic(self, t, color, amp):
         mode = self.state.get_mode()
