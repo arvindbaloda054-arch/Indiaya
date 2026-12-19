@@ -108,6 +108,12 @@ class Brain:
         c = self.config
         if c.get("offline_mode"):
             return []
+        backend_url = str(c.get("backend_url") or "").strip().rstrip("/")
+        if backend_url:
+            return [{
+                "name": "vercel", "type": "vercel",
+                "url": backend_url + "/api/agent", "key": "", "model": "indiaya-agent",
+            }]
         specs = {}
         base = str(c.get("openai_base_url") or "").strip().rstrip("/")
         key = str(c.get("openai_api_key") or "").strip()
@@ -133,12 +139,6 @@ class Brain:
                 "name": "gemini", "type": "gemini", "key": g_key,
                 "model": str(c.get("gemini_model") or "gemini-2.0-flash"),
             }
-        backend_url = str(c.get("backend_url") or "").strip().rstrip("/")
-        if backend_url:
-            specs["vercel"] = {
-                "name": "vercel", "type": "vercel",
-                "url": backend_url + "/api/agent", "key": "", "model": "indiaya-agent",
-            }
         order = [p.strip() for p in str(c.get("provider_order") or "").split(",") if p.strip()]
         ordered = []
         for n in order:
@@ -147,10 +147,6 @@ class Brain:
         for name, spec in specs.items():
             if spec not in ordered:
                 ordered.append(spec)
-        # prefer vercel when backend is configured and no explicit local key order conflict
-        if "vercel" in specs and (not str(c.get("openai_api_key") or c.get("gemini_api_key") or c.get("openrouter_api_key") or "").strip()):
-            v = specs["vercel"]
-            ordered = [v] + [x for x in ordered if x is not v]
         return ordered
 
     def available_providers(self):
