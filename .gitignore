@@ -12,3 +12,4 @@ goose-*.tar.bz2
 backend/node_modules/
 backend/.vercel/
 .vercel/
+android_java/out/

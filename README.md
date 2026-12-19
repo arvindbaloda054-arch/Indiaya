@@ -136,7 +136,113 @@ chikki/
 backend/                 Vercel serverless backend (Gemini chat + neural TTS)
 packaging/               Windows build assets
 tests/                   pytest suite
+native_cpp/              C++ engine (high-speed PC control, 3D/game builder)
+android_java/            Java / Android bridge (APK/AAB scaffolding, ADB control)
 ```
+
+## Hybrid Architecture (Python + C++ + Java)
+
+Indiaya is a hybrid architecture combining three languages, each running its own
+module, connected through the unified launcher `chikki/hybrid.py`.
+
+| Module | Role | Responsibilities | Bridge |
+|--------|------|------------------|--------|
+| **Python Core** (`chikki/`) | AI Brain & Orchestration | Vercel + Gemini/OpenAI/OpenRouter brain, Hindi/Hinglish/English voice commands, HUD, GitHub auto-updater | Main controller |
+| **C++ Engine** (`native_cpp/`) | High-Speed PC Control & 3D/Game Builder | Low-latency system/hardware tasks, audio/command processing, 3D/car-racing mini-games | `native_cpp_bridge.py` |
+| **Java / Android Bridge** (`android_java/`) | Phone Control & App Builder | APK/AAB project generation, ADB/Wi-Fi PC-to-Android communication | `android_java_bridge.py` |
+
+### Unified CLI launcher
+
+All modules connect through `chikki/hybrid.py`:
+
+```bash
+# Show status of all three modules
+python hybrid.py status
+
+# C++ engine commands
+python hybrid.py cpp sysinfo
+python hybrid.py cpp bench
+python hybrid.py cpp version
+python hybrid.py cpp echo hello
+python hybrid.py cpp race_game
+python hybrid.py cpp quit
+
+# Java / Android commands
+python hybrid.py java devices
+python hybrid.py java shell echo hello
+python hybrid.py java generate MyTestApp com.indiaya.mytestapp apk
+```
+
+### C++ Engine (`native_cpp/`)
+
+The C++ engine (`native_cpp/`) exposes ultra-fast native capabilities to Python
+via a JSON-lines protocol over stdin/stdout:
+
+- `sysinfo` — platform telemetry snapshot
+- `bench` — compute benchmark
+- `echo` — echo payload back
+- `version` — engine version string
+- `quit` — shutdown
+- `race_game` — lightweight car-racing mini-game
+
+Build it with:
+
+```powershell
+.\build_native_cpp.ps1
+```
+
+Checks for CMake and g++/gcc, vendors the nlohmann/json header, then compiles
+`engine.exe` into `native_cpp/build/`. If a compiler is missing, Python keeps
+running in stub mode so the assistant stays operational.
+
+### Java / Android Bridge (`android_java/`)
+
+The Java module (`android_java/`) provides Android app project generation
+and PC-to-Android communication over ADB/Wi-Fi sockets:
+
+- `devices` — list connected Android phones via ADB
+- `connect <host>` — wireless ADB connection (e.g. `192.168.1.50:5555`)
+- `shell <cmd>` — run adb shell command on device
+- `tap <x> <y>` / `swipe` — touch input
+- `push` / `pull` — file transfer
+- `install <apk>` / `launch_app <pkg>` — app control
+- `generate <app> <package> <kind>` — scaffold APK/AAB project from templates
+
+Build/run:
+
+```powershell
+.\build_android_java.ps1
+```
+
+Checks for adb on PATH and a JDK (`javac`), then scaffolds an Android project.
+
+### Integration & Tests
+
+All three modules connect through `chikki/hybrid.py`. Run the hybrid test
+suite:
+
+```bash
+python tests/test_hybrid.py
+```
+
+### Project structure (updated)
+
+```
+main.py                  entry point (HUD on the main thread, console fallback)
+chikki/
+  hybrid.py              unified launcher (Python <-> C++ <-> Java)
+  native_cpp_bridge.py   Python bridge to the C++ engine
+  android_java_bridge.py Python bridge to Android/Java
+  ...
+native_cpp/              C++ engine (source, headers, CMakeLists)
+android_java/            Java bridge (templates, source, ProjectGenerator)
+tests/
+  test_hybrid.py         hybrid architecture tests
+backend/                 Vercel serverless backend
+packaging/               Windows build assets
+tests/                   pytest suite
+```
+
 
 ## Privacy and security
 
