@@ -10,7 +10,7 @@ from .personas import DEFAULT_PERSONA
 from .utils import safe_json_dump, safe_json_load
 
 APP_NAME = "Indiaya"
-APP_VERSION = "2.5.1"
+APP_VERSION = "2.6.0"
 
 DEFAULTS = {
     "user_name": "Boss",
